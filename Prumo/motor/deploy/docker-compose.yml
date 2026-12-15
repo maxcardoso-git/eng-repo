@@ -1,0 +1,88 @@
+# Prumo na homologação: Postgres e o motor (API + web app num processo).
+#
+#   cp env.exemplo .env      # e preencha no servidor — o .env não vai para o git
+#   docker compose up -d --build
+#
+# Sem domínio (o padrão): o motor escuta só em 127.0.0.1:${PRUMO_PORTA_LOCAL:-8710} do servidor e
+# quem usa entra por túnel SSH — ssh -N -L 8710:127.0.0.1:8710 <usuário>@<servidor> e
+# http://localhost:8710 no navegador. Nada fica exposto à internet.
+#
+# Com domínio e as portas 80/443 livres: docker compose --profile caddy up -d --build, com
+# PRUMO_DOMINIO e PRUMO_PROXIES=* no .env. Com outro proxy já em 80/443, aponte-o para
+# 127.0.0.1:${PRUMO_PORTA_LOCAL:-8710} e limite o corpo a 25 MB nele.
+name: prumo
+
+services:
+  banco:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: prumo
+      POSTGRES_USER: prumo
+      POSTGRES_PASSWORD: ${PRUMO_BANCO_SENHA:?defina PRUMO_BANCO_SENHA no .env}
+    volumes:
+      - banco:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U prumo -d prumo"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  motor:
+    build:
+      context: ../..
+      dockerfile: motor/deploy/Dockerfile
+    image: prumo-motor:local
+    environment:
+      PRUMO_BANCO_URL: postgresql+psycopg://prumo:${PRUMO_BANCO_SENHA}@banco:5432/prumo
+      # A chave da IA vem do .env do servidor, colocada por quem opera. Sem ela, a API sobe e lê;
+      # só os passos de IA param, com o motivo.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      PRUMO_MODELO: ${PRUMO_MODELO:-}
+      PRUMO_ENTRA_TENANT: ${PRUMO_ENTRA_TENANT:-}
+      PRUMO_ENTRA_CLIENTE: ${PRUMO_ENTRA_CLIENTE:-}
+      PRUMO_ENTRA_ESCOPO: ${PRUMO_ENTRA_ESCOPO:-}
+      # De quem aceitar X-Forwarded-For. Sem proxy na frente (túnel), de ninguém; com o Caddy ou
+      # outro proxy, PRUMO_PROXIES=* no .env — o motor não é alcançável de fora do servidor.
+      PRUMO_PROXIES: ${PRUMO_PROXIES:-127.0.0.1}
+      # Admin do método: para onde vão as propostas aprovadas (ramo metodo/proposta-N). Sem
+      # remoto, a proposta aprovada fica como patch para baixar. A chave é um arquivo montado
+      # só para leitura (volume abaixo), nunca no .env.
+      PRUMO_GIT_REMOTO: ${PRUMO_GIT_REMOTO:-}
+      PRUMO_GIT_RAMO: ${PRUMO_GIT_RAMO:-motor}
+      PRUMO_GIT_CHAVE: ${PRUMO_GIT_CHAVE:-}
+    ports:
+      - "127.0.0.1:${PRUMO_PORTA_LOCAL:-8710}:8000"
+    depends_on:
+      banco:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Só com --profile caddy: HTTPS automático, para quando houver domínio e 80/443 livres.
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["caddy"]
+    environment:
+      PRUMO_DOMINIO: ${PRUMO_DOMINIO:-}
+    entrypoint:
+      - /bin/sh
+      - -c
+      - >-
+        test -n "$$PRUMO_DOMINIO" || { echo "defina PRUMO_DOMINIO no .env" >&2; exit 1; };
+        exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_dados:/data
+      - caddy_config:/config
+    depends_on:
+      - motor
+    restart: unless-stopped
+
+volumes:
+  banco:
+  caddy_dados:
+  caddy_config:

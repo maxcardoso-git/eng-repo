@@ -1,0 +1,13 @@
+# HTTPS automático (Let's Encrypt) para o domínio do .env. O Entra ID só aceita retorno em HTTPS.
+{$PRUMO_DOMINIO} {
+	encode zstd gzip
+	request_body {
+		# arquivo de até 20 MiB (arquivos.LIMITE_BYTES), com folga para o envelope multipart
+		max_size 25MB
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+	reverse_proxy motor:8000
+}

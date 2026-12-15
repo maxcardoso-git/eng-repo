@@ -1,0 +1,3 @@
+# O Prumo e gerado e comparado com LF. Sem isto, o fim de linha do working tree
+# depende do core.autocrlf de cada maquina.
+* text=auto eol=lf

@@ -1,0 +1,13 @@
+{
+  "name": "prumo",
+  "owner": {
+    "name": "prumo"
+  },
+  "plugins": [
+    {
+      "name": "prumo",
+      "source": "./",
+      "description": "Escritorio de projetos com governanca PMI: 10 agentes, constituicao inviolavel, biblioteca catalogada e gates com asseguracao independente."
+    }
+  ]
+}

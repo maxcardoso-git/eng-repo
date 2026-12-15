@@ -1,0 +1,5 @@
+# Backup diário do banco do Prumo — copie para /etc/cron.d/prumo-backup (root:root, 644).
+# 06:15 UTC = 03:15 em Brasília. O script e a restauração: motor/deploy/backup.sh e o README.
+SHELL=/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+15 6 * * * root /srv/prumo/motor/deploy/backup.sh >> /var/log/prumo-backup.log 2>&1
