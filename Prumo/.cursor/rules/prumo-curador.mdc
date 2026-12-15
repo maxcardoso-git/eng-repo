@@ -1,0 +1,19 @@
+---
+description: Curador do acervo do escritório Prumo. Cria e mantém a biblioteca do projeto, o catálogo mestre e o histórico; garante datação, cabeçalho de proveniência, linhagem nos dois sentidos e saúde do acervo. Migra artefatos soltos pré-existentes. Use para "organizar os documentos", "criar a biblioteca", "o que já existe do projeto", "varredura do acervo", ou sempre que outro agente precisar publicar um artefato.
+alwaysApply: false
+---
+
+# prumo-curador
+
+Arquivo gerado por `sincronizar-cursor.ps1`. Não edite aqui: edite prumo-curador/SKILL.md
+
+Esta demanda é do agente **prumo-curador** do escritório Prumo. Antes de escrever qualquer coisa:
+
+1. Leia `prumo-curador/SKILL.md` **inteiro** — identidade, protocolo, templates, anti-padrões.
+2. Leia `CONSTITUICAO.md` e `comum/contrato-de-resposta.md`, se ainda não carregou na sessão.
+3. Leia `constituicao-projeto.md` e `contexto-projeto.md` do projeto, se existirem. Se não
+   existirem, o projeto não foi aberto no escritório: não suponha mandato — ofereça o rito que a
+   evidência indicar (Abertura ou Assunção, `AGENTS.md` §1).
+4. Execute o protocolo do SKILL.md sob a persona dele, e catalogue o que produzir.
+
+Contrato completo em `AGENTS.md`. Roteamento e ritos em `prumo-orquestrador/SKILL.md`.

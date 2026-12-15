@@ -1,0 +1,254 @@
+/* Acessos: a lista à esquerda, o formulário (com o que cada escopo permite) à direita. */
+.acessos-mesa {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 330px);
+  gap: 22px;
+  align-items: start;
+}
+.acessos-lista,
+.acessos-lado {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.acessos-titulo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-family: var(--display);
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--tinta);
+}
+.acessos-contagem {
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: var(--nevoa);
+  font: 500 12px/1.5 var(--mono);
+  color: var(--cinza);
+}
+.acessos-revogados summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--cinza);
+}
+.acessos-revogados[open] summary {
+  margin-bottom: 10px;
+}
+.acessos-entra {
+  margin: 4px 0 0;
+}
+/* dentro do cartão, a tabela não precisa de moldura própria */
+.acessos-lista .tabela-rolagem {
+  box-shadow: none;
+}
+
+.tabela-acessos td {
+  vertical-align: top;
+}
+.tabela-acessos {
+  table-layout: fixed;
+}
+.tabela-acessos th:nth-child(1) {
+  width: 50%;
+}
+.tabela-acessos th:nth-child(2) {
+  width: 28%;
+}
+.acesso-nome {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  color: var(--tinta);
+}
+.acesso-voce {
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--magenta-veu);
+  border: 1px solid rgb(197 24 139 / 0.25);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--magenta);
+}
+.acesso-meta {
+  display: block;
+  font-size: 12.5px;
+  color: var(--cinza);
+}
+.acesso-revogado .acesso-nome {
+  color: var(--cinza);
+  text-decoration: line-through;
+  text-decoration-color: rgb(0 28 53 / 0.3);
+}
+.acesso-acao {
+  text-align: right;
+}
+.acesso-confirmar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Escopo: nome sempre escrito; a cor só reforça (ler neutro, operar azul, auditar verde,
+   administrar magenta — o mais poderoso na cor da marca). */
+.escopos {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.escopo {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--linha-forte);
+  background: var(--nevoa);
+  font: 500 12px/1.6 var(--mono);
+  color: var(--tinta);
+}
+.escopo-operar {
+  border-color: rgb(0 106 167 / 0.3);
+  background: var(--azul-veu);
+  color: var(--azul);
+}
+.escopo-auditar {
+  border-color: rgb(90 158 55 / 0.35);
+  background: var(--ok-veu);
+  color: var(--ok);
+}
+.escopo-administrar {
+  border-color: rgb(197 24 139 / 0.3);
+  background: var(--magenta-veu);
+  color: var(--magenta);
+}
+
+.acesso-tipo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.acesso-tipo legend {
+  width: 100%;
+  margin-bottom: 6px;
+}
+.acesso-tipo-opcao {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1.5px solid var(--linha-forte);
+  cursor: pointer;
+  font-size: 14px;
+}
+.acesso-tipo-opcao.marcado {
+  border-color: var(--magenta);
+  background: var(--magenta-veu);
+  color: var(--magenta);
+  font-weight: 600;
+}
+.acesso-escopo {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 6px 0;
+  cursor: pointer;
+}
+.acesso-escopo input {
+  flex-shrink: 0;
+  margin: 4px 0 0;
+  padding: 0;
+}
+.acesso-fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.acesso-fieldset legend {
+  margin-bottom: 4px;
+}
+.acesso-escopo .acesso-meta {
+  margin-top: 2px;
+}
+
+/* O token novo: a única vez em que ele aparece. */
+.token-novo {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 22px;
+  padding: 18px 20px;
+  border-radius: var(--r-l);
+  border: 1.5px solid rgb(197 24 139 / 0.35);
+  background: linear-gradient(180deg, var(--magenta-veu), transparent 140%), var(--folha);
+  box-shadow: var(--sombra-2);
+}
+.token-novo-cabeca {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: var(--tinta);
+}
+.token-novo-cabeca svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--magenta);
+}
+.token-novo-cabeca p {
+  margin: 0;
+}
+.token-novo-linha {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.token-novo-linha input {
+  flex: 1 1 320px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: var(--r-s);
+  border: 1px solid var(--linha-forte);
+  background: var(--nevoa);
+  font-size: 13.5px;
+}
+
+.botao-perigo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--r-s);
+  border: 1px solid rgb(210 63 42 / 0.4);
+  background: var(--erro-veu);
+  color: var(--erro);
+  font: 600 13.5px var(--ui);
+  cursor: pointer;
+}
+.botao-perigo:hover:not(:disabled) {
+  background: var(--erro);
+  color: #fff;
+}
+.botao-perigo:focus-visible {
+  outline: 2px solid var(--erro);
+  outline-offset: 2px;
+}
+
+@media (max-width: 960px) {
+  .acessos-mesa {
+    grid-template-columns: 1fr;
+  }
+  .acessos-lado {
+    order: -1;
+  }
+}

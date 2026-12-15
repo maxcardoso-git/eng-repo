@@ -1,0 +1,11 @@
+{
+  "name": "prumo",
+  "version": "1.2.1",
+  "description": "Escritorio de projetos empacotado como agentes de IA: iniciacao, qualificacao, planejamento, custos, riscos, controle, gates, resolucao de problemas e curadoria de acervo, coordenados por um orquestrador dirigido por evento sobre uma constituicao de dez artigos invioláveis.",
+  "author": {
+    "name": "Bruno Moura"
+  },
+  "skills": [
+    "./"
+  ]
+}

@@ -1,0 +1,14 @@
+# Só o que a imagem usa. Segredos e dados de projeto real nunca entram no contexto do build.
+**
+!CONSTITUICAO.md
+!prumo-*/SKILL.md
+!comum/*.md
+!motor/pyproject.toml
+!motor/uv.lock
+!motor/src/**
+!motor/web/**
+motor/web/node_modules
+motor/web/dist
+**/__pycache__
+**/.env
+**/.env.*

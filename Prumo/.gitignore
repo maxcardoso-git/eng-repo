@@ -1,0 +1,17 @@
+# Arquivos de projeto real — nunca versionar no framework
+constituicao-projeto.md
+contexto-projeto.md
+biblioteca-*/
+CATALOGO.md
+HISTORICO.md
+
+# Motor (Python)
+motor/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Segredos (chave da API) — ficam no ambiente, nunca no repositório
+.env
+.env.*

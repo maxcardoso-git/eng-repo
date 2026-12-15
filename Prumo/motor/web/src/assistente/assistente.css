@@ -1,0 +1,340 @@
+/* O assistente: a conversa numa coluna de leitura, a resposta como um parecer do escritório —
+   prosa na voz serifada, o fio do prumo descendo ao lado dela enquanto consulta, as fontes no pé —
+   e a pergunta presa ao rodapé da tela. */
+
+.pagina-assistente {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+.assistente-corpo {
+  flex: 1;
+  padding-top: 36px;
+  padding-bottom: 28px;
+}
+.assistente-conversa {
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+  max-width: 860px;
+  margin: 0 auto;
+}
+.assistente-corpo > * {
+  animation: none;
+}
+
+/* --- vazio: por onde começar ------------------------------------------------------------ */
+
+.assistente-vazio-titulo {
+  margin: 0 0 14px;
+  font-family: var(--voz);
+  font-size: 19px;
+  color: var(--tinta);
+}
+.assistente-sugestoes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.assistente-sugestoes button {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--linha);
+  border-radius: var(--r-m);
+  background: var(--folha);
+  box-shadow: var(--sombra-1);
+  font: 15px/1.45 var(--ui);
+  color: var(--tinta);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.25s,
+    transform 0.2s var(--ease);
+}
+.assistente-sugestoes button:hover {
+  border-color: rgb(197 24 139 / 0.4);
+  box-shadow: var(--sombra-2);
+  transform: translateY(-1px);
+}
+.assistente-sugestoes button:focus-visible {
+  outline: 2px solid var(--magenta);
+  outline-offset: 2px;
+}
+.assistente-sugestao-grupo {
+  font-family: var(--display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--magenta);
+}
+
+/* --- a pergunta --------------------------------------------------------------------------- */
+
+.assistente-pergunta {
+  align-self: flex-end;
+  max-width: min(78%, 620px);
+  padding: 12px 18px;
+  border-radius: 18px 18px 4px 18px;
+  background: var(--marinho);
+  color: #fff;
+}
+.assistente-pergunta p {
+  margin: 0;
+  font: 15.5px/1.5 var(--ui);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* --- a resposta: o parecer, com o fio do prumo ao lado ---------------------------------------- */
+
+.assistente-resposta {
+  position: relative;
+  min-height: 48px;
+  padding-left: 48px;
+}
+.assistente-fio {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 36px;
+}
+/* o fio desce do prumo pela altura da resposta */
+.assistente-fio::before {
+  content: "";
+  position: absolute;
+  left: 17px;
+  top: 40px;
+  bottom: 4px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--grad-fio);
+  opacity: 0.35;
+}
+.assistente-ativa .assistente-fio::before {
+  opacity: 0.6;
+}
+.assistente-resposta .documento {
+  font-size: 16.5px;
+  line-height: 1.62;
+}
+.assistente-resposta .documento > :first-child {
+  margin-top: 0;
+}
+.assistente-resposta .documento > :last-child {
+  margin-bottom: 0;
+}
+.assistente-resposta .documento + .documento {
+  margin-top: 0.8em;
+}
+.assistente-resposta .documento a {
+  color: var(--azul);
+  text-decoration-color: rgb(0 106 167 / 0.35);
+  text-underline-offset: 3px;
+}
+.assistente-resposta .documento a:hover {
+  color: var(--magenta);
+  text-decoration-color: currentColor;
+}
+
+.assistente-grafico {
+  margin: 16px 0;
+}
+.assistente-grafico .grafico-cartao {
+  margin: 0;
+}
+.assistente-grafico-fonte {
+  margin: 6px 4px 0;
+  font-size: 12.5px;
+  color: var(--cinza);
+}
+.assistente-grafico-fonte a {
+  font-family: var(--mono);
+  color: var(--azul);
+}
+
+.assistente-consultando {
+  margin: 4px 0 0;
+  font: 14px/1.5 var(--ui);
+  color: var(--cinza);
+  animation: pulsa 1.6s ease-in-out infinite;
+}
+.assistente-parado {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--cinza);
+}
+.assistente-a-validar {
+  margin-top: 14px;
+}
+
+.assistente-fontes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--linha-forte);
+}
+.assistente-fontes-rotulo {
+  margin-right: 4px;
+  font-family: var(--display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--cinza);
+}
+.assistente-fonte {
+  padding: 3px 10px;
+  border: 1px solid var(--linha-forte);
+  border-radius: 999px;
+  background: var(--folha);
+  font: 500 12.5px/1.5 var(--mono);
+  color: var(--tinta);
+  text-decoration: none;
+  transition:
+    border-color 0.2s,
+    color 0.2s;
+}
+.assistente-fonte:hover,
+.assistente-fonte:focus-visible {
+  border-color: var(--magenta);
+  color: var(--magenta);
+}
+
+/* --- a pergunta, presa ao rodapé -------------------------------------------------------------- */
+
+.assistente-compositor {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  padding: 14px 48px 14px;
+  background: linear-gradient(180deg, rgb(245 245 247 / 0), var(--nevoa) 34%);
+}
+.assistente-compositor-dentro {
+  max-width: 860px;
+  margin: 0 auto;
+}
+.assistente-compositor-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.assistente-contexto {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 4px 3px 12px;
+  border-radius: 999px;
+  background: var(--magenta-veu);
+  border: 1px solid rgb(197 24 139 / 0.25);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--magenta);
+}
+.assistente-sep {
+  margin: 0 6px;
+}
+.assistente-recomecar {
+  padding: 0;
+  font-size: 12px;
+}
+/* a rolagem automática para acima da caixa de pergunta, não embaixo dela */
+.assistente-fim {
+  scroll-margin-bottom: 150px;
+}
+.assistente-caixa {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 8px 8px 8px 18px;
+  border: 1.5px solid var(--linha-forte);
+  border-radius: 20px;
+  background: var(--folha);
+  box-shadow: var(--sombra-2);
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+.assistente-caixa:focus-within {
+  border-color: var(--magenta);
+  box-shadow:
+    var(--sombra-2),
+    0 0 0 4px rgb(197 24 139 / 0.12);
+}
+.assistente-caixa textarea {
+  flex: 1;
+  max-height: 190px;
+  padding: 9px 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  font: 16px/1.5 var(--ui);
+  resize: none;
+}
+.assistente-caixa textarea:focus {
+  box-shadow: none;
+}
+.assistente-enviar {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--grad-marca);
+  color: #fff;
+  cursor: pointer;
+  box-shadow: var(--sombra-magenta);
+  transition:
+    opacity 0.2s,
+    transform 0.2s var(--ease);
+}
+.assistente-enviar:hover:not(:disabled) {
+  transform: scale(1.05);
+}
+.assistente-enviar:disabled {
+  opacity: 0.35;
+  box-shadow: none;
+  cursor: default;
+}
+.assistente-enviar:focus-visible {
+  outline: 2px solid var(--magenta);
+  outline-offset: 3px;
+}
+.assistente-parar {
+  background: var(--tinta);
+  box-shadow: none;
+}
+.assistente-rodape {
+  margin: 8px 0 0;
+  font-size: 12px;
+  text-align: center;
+  color: var(--cinza);
+}
+
+@media (max-width: 760px) {
+  .assistente-corpo,
+  .assistente-compositor {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .assistente-resposta {
+    padding-left: 38px;
+  }
+  .assistente-pergunta {
+    max-width: 92%;
+  }
+}
