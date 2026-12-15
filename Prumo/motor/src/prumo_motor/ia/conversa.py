@@ -5,8 +5,8 @@ trazem do registro e da biblioteca. Uma volta do modelo é um `Turno`: o texto s
 gerador rende cada trecho) e, no fim, vêm os blocos da resposta (texto, pensamento, chamadas de
 ferramenta), que voltam inteiros na volta seguinte, e o motivo da parada.
 
-`ConversaClaude` é o de produção (SDK oficial, `messages.stream`); `ConversaGravada`, o de teste.
-Credencial e modelo como no `MotorClaude`: `ANTHROPIC_API_KEY` e `PRUMO_MODELO` no ambiente.
+`ConversaClaude` e `ConversaGemini` (`ia/gemini.py`) são os de produção; `ConversaGravada`, o de
+teste. Qual vale, a credencial e o modelo: `ia/provedor.py`.
 """
 
 from __future__ import annotations
@@ -17,7 +17,6 @@ from collections.abc import Generator, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
-from prumo_motor.ia.adaptador import IAIndisponivel
 from prumo_motor.ia.claude import MODELO_PADRAO
 
 Ferramentas = list[dict[str, Any]]
@@ -97,12 +96,14 @@ class ConversaClaude:
 
 
 class ConversaPreguicosa:
-    """Cria a conversa Claude na primeira pergunta: a API sobe e lê sem a chave da IA."""
-
-    modelo = "claude (preguiçoso)"
+    """Cria a conversa do provedor configurado (`ia/provedor.py`) na primeira pergunta: a API
+    sobe e lê sem a chave da IA."""
 
     def __init__(self) -> None:
-        self._real: ConversaClaude | None = None
+        from prumo_motor.ia.provedor import modelo_configurado
+
+        self._real: ModeloDeConversa | None = None
+        self.modelo = modelo_configurado()
 
     def turno(
         self,
@@ -111,9 +112,9 @@ class ConversaPreguicosa:
         ferramentas: list[dict],
     ) -> Generator[str, None, Turno]:
         if self._real is None:
-            if not os.environ.get("ANTHROPIC_API_KEY"):
-                raise IAIndisponivel("ANTHROPIC_API_KEY não definida no ambiente da API")
-            self._real = ConversaClaude()
+            from prumo_motor.ia.provedor import criar_conversa
+
+            self._real = criar_conversa()
             self.modelo = self._real.modelo
         return (yield from self._real.turno(sistema, mensagens, ferramentas))
 

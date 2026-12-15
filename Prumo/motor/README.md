@@ -38,6 +38,14 @@ export ANTHROPIC_API_KEY=...          # a SDK da Anthropic lê daqui
 export PRUMO_MODELO=claude-opus-5-5   # opcional; este já é o padrão
 ```
 
+Com o Gemini no lugar da Anthropic (`ia/gemini.py`; a escolha fica em `ia/provedor.py`):
+
+```
+export PRUMO_IA_PROVEDOR=gemini
+export GEMINI_API_KEY=...             # a SDK do Google (google-genai) lê daqui
+export PRUMO_MODELO=gemini-4-carbon   # opcional; este já é o padrão do Gemini
+```
+
 Demonstração com os cenários de exemplo, biblioteca em memória exportada em Markdown no fim:
 
 ```

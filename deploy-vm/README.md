@@ -31,7 +31,9 @@ O que a `prod` tem a mais que a `main`:
   `Recupera/frontend` e `Prumo/motor/web` (roteador, chamadas à API, logo, retorno do Entra ID) e os
   dois Dockerfiles;
 - `Recupera/docker-compose.vm.yml` e `Prumo/motor/deploy/docker-compose.vm.yml`: passam o
-  `BASE_PATH` de cada um;
+  `BASE_PATH` de cada um; o do Prumo também liga o Gemini (`PRUMO_IA_PROVEDOR=gemini`);
+- Prumo com IA pelo Gemini: `Prumo/motor/src/prumo_motor/ia/gemini.py` e `ia/provedor.py`
+  (escolha do provedor; sem a variável, continua a Anthropic) e a dependência `google-genai`;
 - esta pasta.
 
 Trazer as novidades da `main` para a `prod` (numa máquina com acesso de escrita ao repositório):
@@ -71,9 +73,15 @@ Cada aplicação tem o seu `.env` (fora do git, `chmod 600`), criado na VM:
 
 - `Recupera/.env`: `RECUPERA_DB_SENHA`, usuário inicial (`RECUPERA_USUARIO_INICIAL`,
   `RECUPERA_SENHA_INICIAL`, que só valem na primeira subida, com a tabela `usuario` vazia),
-  `RECUPERA_PORTA_WEB=3500` e `COMPOSE_FILE`.
-- `Prumo/motor/deploy/.env`: `PRUMO_BANCO_SENHA`, `ANTHROPIC_API_KEY` (sem ela a API sobe, mas os
-  passos de IA param), `PRUMO_PORTA_LOCAL=8710`, `PRUMO_PROXIES=*` e `COMPOSE_FILE`.
+  `RECUPERA_PORTA_WEB=3500` e `COMPOSE_FILE`. Trocar a senha do `admin` depois da primeira
+  subida não basta no `.env`: apagar o usuário (`delete from usuario where login='admin'`) e
+  recriar a API (`docker compose up -d --force-recreate api`); senha com 12 caracteres ou mais.
+- `Prumo/motor/deploy/.env`: `PRUMO_BANCO_SENHA`, `GEMINI_API_KEY` (chave do Google AI Studio;
+  sem ela a API sobe, mas os passos de IA e o assistente param), `PRUMO_PORTA_LOCAL=8710`,
+  `PRUMO_PROXIES=*` e `COMPOSE_FILE`. Modelo: `gemini-4-carbon`; para outro, `PRUMO_MODELO`.
+  Depois de mudar o `.env`: `docker compose up -d` na pasta (sem `--build`).
+- Recupera+: não usa IA externa. O agente responde por regra; o Ollama (modelo local) é opcional
+  e está desligado.
 
 Para o Prumo, quem entra precisa de token. Criar outro:
 

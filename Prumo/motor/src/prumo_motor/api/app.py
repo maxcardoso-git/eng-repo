@@ -43,7 +43,6 @@ from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import Annotated, Any
 
-import anthropic
 import anyio
 from fastapi import Body, Depends, FastAPI, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import JSONResponse
@@ -81,6 +80,7 @@ from prumo_motor.grafos.triagem import Arquivo, rascunho_entrada, rascunho_pedid
 from prumo_motor.ia.adaptador import FalhaIA, IAIndisponivel
 from prumo_motor.ia.contexto import raiz_do_metodo
 from prumo_motor.ia.conversa import ConversaPreguicosa, ModeloDeConversa
+from prumo_motor.ia.provedor import ERROS_DA_API
 
 log = logging.getLogger(__name__)
 
@@ -524,7 +524,7 @@ def criar_app(c: Componentes) -> FastAPI:
                 },
                 503,
             )
-        except anthropic.APIError as e:
+        except ERROS_DA_API as e:
             _anotar(request, motivo="IA não respondeu")
             return JSONResponse(
                 {

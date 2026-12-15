@@ -68,7 +68,7 @@ export function PainelPasso({
               <Sparkles size={13} aria-hidden="true" />
             </span>
             <span>
-              <strong>IA</strong> — chama o Claude com a Constituição e o SKILL.md do agente; o motor confere a saída.
+              <strong>IA</strong> — chama o modelo de IA com a Constituição e o SKILL.md do agente; o motor confere a saída.
             </span>
           </li>
           <li>

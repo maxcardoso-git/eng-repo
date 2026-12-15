@@ -5,7 +5,8 @@
     uv run python -m prumo_motor.demo --rito assuncao        # Assunção → GA
     uv run python -m prumo_motor.demo --rito assuncao --gravado   # sem chave, sem rede, sem custo
 
-A IA real precisa de ANTHROPIC_API_KEY no ambiente. A biblioteca fica em memória e é exportada em
+A IA real precisa da chave do provedor no ambiente (ANTHROPIC_API_KEY, ou GEMINI_API_KEY com
+PRUMO_IA_PROVEDOR=gemini). A biblioteca fica em memória e é exportada em
 Markdown no fim, numa pasta temporária. A chave nunca é lida por este código: a SDK da Anthropic a
 busca no ambiente.
 
@@ -18,7 +19,6 @@ de novo.
 from __future__ import annotations
 
 import argparse
-import os
 import sys
 import tempfile
 from collections.abc import Callable
@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any
 
 import anthropic
+from google.genai import errors as erros_genai
 
 from prumo_motor.biblioteca.armazem import ArmazemMemoria
 from prumo_motor.biblioteca.servico import Biblioteca
@@ -36,8 +37,9 @@ from prumo_motor.exemplos import tela_exportacao as ex
 from prumo_motor.grafos.entrada import RitoDeEntrada
 from prumo_motor.grafos.pedido_fora_da_base import PedidoForaDaBase
 from prumo_motor.grafos.rito import PortaDoRito, Situacao
-from prumo_motor.ia.adaptador import IA, Evento, FalhaIA, Motor
+from prumo_motor.ia.adaptador import IA, Evento, FalhaIA, IAIndisponivel, Motor
 from prumo_motor.ia.gravado import MotorGravado
+from prumo_motor.ia.provedor import ERROS_DA_API, criar_motor
 
 GRAVACOES = {
     "pedido": ex.GRAVACOES,
@@ -48,7 +50,7 @@ GRAVACOES = {
 RITO_ID = "demo"
 
 # O que vale repetir: a IA não entregou, ou a API não respondeu. Erro de programa não entra aqui.
-FALHAS_REPETIVEIS: tuple[type[Exception], ...] = (FalhaIA, anthropic.APIError)
+FALHAS_REPETIVEIS: tuple[type[Exception], ...] = (FalhaIA, *ERROS_DA_API)
 
 
 def _perguntar(texto: str) -> str:
@@ -85,6 +87,8 @@ def _descrever(erro: Exception) -> str:
         return f"A API da Anthropic respondeu {erro.status_code}: {erro.message}"
     if isinstance(erro, anthropic.APIConnectionError):
         return f"Sem resposta da API da Anthropic: {erro}"
+    if isinstance(erro, erros_genai.APIError):
+        return f"A API do Gemini respondeu {erro.code}: {erro.message}"
     return f"{type(erro).__name__}: {erro}"
 
 
@@ -216,15 +220,14 @@ def main(argv: list[str] | None = None) -> int:
     if opcoes.gravado:
         motor = MotorGravado(GRAVACOES[opcoes.rito])
     else:
-        if not os.environ.get("ANTHROPIC_API_KEY"):
+        try:
+            motor = criar_motor()
+        except IAIndisponivel as e:
             _avisar(
-                "Defina ANTHROPIC_API_KEY no ambiente (ou use --gravado).\n"
+                f"{e} (ou use --gravado).\n"
                 "Ex.: export ANTHROPIC_API_KEY=...  — a chave não vai para arquivo nem para git."
             )
             return 2
-        from prumo_motor.ia.claude import MotorClaude
-
-        motor = MotorClaude()
         _avisar("Cada chamada ao modelo leva de segundos a alguns minutos; o progresso sai abaixo.")
     try:
         return executar(motor, opcoes.rito)

@@ -10,3 +10,7 @@ services:
     build:
       args:
         BASE_PATH: /Prumo/
+    environment:
+      # IA pelo Gemini (ia/gemini.py). A chave fica só no .env da VM.
+      PRUMO_IA_PROVEDOR: ${PRUMO_IA_PROVEDOR:-gemini}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}

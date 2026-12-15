@@ -15,7 +15,7 @@ camada:
 Quem quiser acompanhar (o demo no terminal, a API na F4) passa um `observador`: ele recebe um
 `Evento` no começo e no fim de cada tentativa.
 
-Quem chama o modelo de fato é um `Motor` (Claude em produção, gravado em teste).
+Quem chama o modelo de fato é um `Motor` (Claude ou Gemini em produção, gravado em teste).
 """
 
 from __future__ import annotations
@@ -67,7 +67,7 @@ class SaidaInvalida(Exception):
 
 
 class IAIndisponivel(RuntimeError):
-    """A IA não está configurada neste servidor (falta ANTHROPIC_API_KEY no ambiente)."""
+    """A IA não está configurada neste servidor (falta a chave do provedor no ambiente)."""
 
 
 class FalhaIA(RuntimeError):

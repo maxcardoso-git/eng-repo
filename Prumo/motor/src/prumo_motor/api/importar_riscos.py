@@ -23,7 +23,6 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import TYPE_CHECKING, Annotated, Any
 
-import anthropic
 from fastapi import Body, FastAPI
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -42,6 +41,7 @@ from prumo_motor.grafos.evidencia import valores_no_texto
 from prumo_motor.grafos.rito import EntradaRecusada, problemas_pydantic
 from prumo_motor.ia.adaptador import FalhaIA, IAIndisponivel, Tarefa
 from prumo_motor.ia.contexto import contexto_do_agente
+from prumo_motor.ia.provedor import ERROS_DA_API
 
 if TYPE_CHECKING:
     from prumo_motor.api.app import Componentes
@@ -579,7 +579,7 @@ def rotas_importar_riscos(app: FastAPI, c: "Componentes", operar: Any) -> None:
                 },
                 503,
             )
-        except anthropic.APIError as e:
+        except ERROS_DA_API as e:
             return JSONResponse(
                 {
                     "detail": "a IA não respondeu — tente de novo ou registre os riscos à mão",

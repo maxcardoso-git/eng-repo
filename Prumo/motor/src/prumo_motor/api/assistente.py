@@ -24,7 +24,6 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import TYPE_CHECKING, Any, Literal
 
-import anthropic
 from fastapi import FastAPI
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -37,6 +36,7 @@ from prumo_motor.dominio.limiares import Limiares
 from prumo_motor.grafos.evidencia import valor_confere, valores_que_exigem_fonte
 from prumo_motor.ia.adaptador import IAIndisponivel
 from prumo_motor.ia.conversa import ModeloDeConversa, Turno
+from prumo_motor.ia.provedor import ERROS_DA_API
 
 if TYPE_CHECKING:
     from prumo_motor.api.app import Componentes
@@ -903,7 +903,7 @@ def _sse(eventos: Iterator[dict[str, Any]]) -> Iterator[str]:
             yield f"data: {json.dumps(e, ensure_ascii=False)}\n\n"
     except IAIndisponivel:
         yield _erro("a IA não está configurada neste servidor — fale com quem administra o Prumo")
-    except anthropic.APIError as e:
+    except ERROS_DA_API as e:
         log.warning("assistente: a IA não respondeu (%s)", type(e).__name__)
         yield _erro("a IA não respondeu agora — tente de novo em instantes")
     except Exception:

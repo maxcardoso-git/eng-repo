@@ -4,12 +4,13 @@
   parar.
 - `PRUMO_ENTRA_TENANT` e `PRUMO_ENTRA_CLIENTE` — Entra ID: id do tenant e do aplicativo da API.
   Vão juntas; sem elas, só tokens `prumo_`.
-- `ANTHROPIC_API_KEY` — a chave da IA, lida só pelo SDK, na primeira chamada. A API sobe sem ela;
-  o rito para por falha e diz por quê.
+- `PRUMO_IA_PROVEDOR` — `anthropic` (padrão) ou `gemini`; e a chave do provedor,
+  `ANTHROPIC_API_KEY` ou `GEMINI_API_KEY`, lida só pelo SDK, na primeira chamada. A API sobe sem
+  ela; o rito para por falha e diz por quê (`ia/provedor.py`).
 - `PRUMO_ENTRA_ESCOPO` — o escopo que o web app pede ao Entra (padrão `api://{cliente}/acesso`).
 - `PRUMO_WEB` — pasta do build do web app (`web/dist`); sem ela, procura `web/dist` ao lado do
   pacote e, sem build, sobe só a API.
-- `PRUMO_MODELO` — modelo da IA (padrão em `ia/claude.py`).
+- `PRUMO_MODELO` — modelo da IA (padrão do provedor, em `ia/claude.py` ou `ia/gemini.py`).
 
 O checkpointer do LangGraph usa o mesmo banco, no esquema `langgraph`: as tabelas dele ficam fora
 da história de migrações do motor.
@@ -38,7 +39,8 @@ from prumo_motor.api.registro import Registro, RegistroMemoria, RegistroPostgres
 from prumo_motor.biblioteca.armazem import ArmazemMemoria
 from prumo_motor.biblioteca.postgres import ArmazemPostgres, migrar
 from prumo_motor.biblioteca.servico import Biblioteca
-from prumo_motor.ia.adaptador import IAIndisponivel, Motor, Resposta
+from prumo_motor.ia.adaptador import Motor, Resposta
+from prumo_motor.ia.provedor import criar_motor, modelo_configurado
 
 ESQUEMA_LANGGRAPH = "langgraph"
 
@@ -69,22 +71,18 @@ class Config:
 
 
 class MotorPreguicoso:
-    """Cria o motor Claude na primeira chamada: a API sobe e lê sem a chave da IA."""
-
-    modelo = "claude (preguiçoso)"
+    """Cria o motor do provedor configurado (`ia/provedor.py`) na primeira chamada: a API sobe e
+    lê sem a chave da IA."""
 
     def __init__(self) -> None:
         self._motor: Motor | None = None
+        self.modelo = modelo_configurado()
 
     def chamar[T: BaseModel](
         self, no: str, contexto: str, pedido: str, esquema: type[T]
     ) -> Resposta[T]:
         if self._motor is None:
-            if not os.environ.get("ANTHROPIC_API_KEY"):
-                raise IAIndisponivel("ANTHROPIC_API_KEY não definida no ambiente da API")
-            from prumo_motor.ia.claude import MotorClaude
-
-            self._motor = MotorClaude()
+            self._motor = criar_motor()
             self.modelo = self._motor.modelo
         return self._motor.chamar(no, contexto, pedido, esquema)
 
