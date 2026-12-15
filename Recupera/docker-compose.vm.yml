@@ -1,0 +1,11 @@
+# Recupera+ na VM das POCs Vivo (branch prod). Soma-se ao docker-compose.prod.yml: o nginx da VM
+# serve a interface em https://<host>/Recupera/ e encaminha para 127.0.0.1:3500 (ver deploy-vm/).
+#
+#   docker compose -f docker-compose.prod.yml -f docker-compose.vm.yml up -d --build
+#
+# Na VM, o .env ao lado deste arquivo define COMPOSE_FILE com os dois: basta "docker compose ...".
+services:
+  web:
+    build:
+      args:
+        BASE_PATH: /Recupera/

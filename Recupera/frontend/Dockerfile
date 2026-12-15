@@ -6,7 +6,9 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 COPY . .
-RUN npm run build
+# Subdiretório em que a interface é servida atrás do proxy (ex.: /Recupera/). Padrão: a raiz.
+ARG BASE_PATH=/
+RUN npm run build -- --base="$BASE_PATH"
 
 FROM nginx:1.27-alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf

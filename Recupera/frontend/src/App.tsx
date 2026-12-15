@@ -30,7 +30,7 @@ import { NaoEncontrada } from './pages/EmConstrucao'
  */
 export default function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '') || '/'}>
       <SessaoProvider>
         <Routes>
           <Route path="/entrar" element={<Entrar />} />

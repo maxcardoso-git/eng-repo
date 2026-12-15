@@ -14,7 +14,9 @@ export async function prepararEntra(entra: NonNullable<ConfigWeb["entra"]>): Pro
     auth: {
       clientId: entra.cliente,
       authority: `https://login.microsoftonline.com/${entra.tenant}`,
-      redirectUri: window.location.origin,
+      // na raiz, a origem (como sempre foi); num subdiretório (ex.: /Prumo/), a origem com ele
+      redirectUri:
+        window.location.origin + (import.meta.env.BASE_URL === "/" ? "" : import.meta.env.BASE_URL),
     },
     cache: { cacheLocation: "sessionStorage" },
   });

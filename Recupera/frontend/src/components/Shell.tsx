@@ -58,7 +58,7 @@ export function Shell() {
       <a className="pular" href="#conteudo">Pular para o conteúdo</a>
       <header className="topo">
         <Link to="/" className="marca" aria-label="Recupera+, página inicial">
-          <img src="/eng-logo-full-light.svg" alt="Eng" />
+          <img src={`${import.meta.env.BASE_URL}eng-logo-full-light.svg`} alt="Eng" />
           <span className="marca-sep" aria-hidden="true" />
           <span className="marca-nome">Recupera<b>+</b></span>
         </Link>

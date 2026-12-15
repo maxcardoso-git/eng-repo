@@ -40,7 +40,7 @@ export function Entrar() {
   return (
     <div className="entrar">
       <section className="entrar-hero">
-        <img src="/eng-logo-full-light.svg" alt="Eng" />
+        <img src={`${import.meta.env.BASE_URL}eng-logo-full-light.svg`} alt="Eng" />
         <div className="entrar-marca">
           <h1>Recupera<b>+</b></h1>
           <p>Logística reversa de HGU e decodificador. Comunicação antes da visita, churn de quem não devolve e encerramento das ordens, sobre a mesma base.</p>

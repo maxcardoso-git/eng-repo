@@ -35,6 +35,10 @@ import type {
   ResumoEntregas,
 } from "./tipos";
 
+/** Prefixo do subdiretório em que o web app é servido (ex.: "/Prumo"), vindo do `--base` do build do
+ * Vite. Na raiz (desenvolvimento), fica vazio e as chamadas continuam em "/api/...". */
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
+
 /** Erro da API com o que ela disse: o detalhe e, quando houver, a lista de problemas. */
 export class ErroApi extends Error {
   constructor(
@@ -75,7 +79,7 @@ async function pedir<T>(caminho: string, init: RequestInit = {}): Promise<T> {
   const token = await tokenAtual();
   if (token) headers.set("Authorization", `Bearer ${token}`);
   if (init.body && !(init.body instanceof FormData)) headers.set("content-type", "application/json");
-  const resposta = await fetch(`/api${caminho}`, { ...init, headers });
+  const resposta = await fetch(`${BASE}/api${caminho}`, { ...init, headers });
   const json = resposta.headers.get("content-type")?.includes("json");
   const corpo: unknown = json ? await resposta.json() : null;
   if (resposta.status === 401) aoPerderSessao();
@@ -88,7 +92,7 @@ async function pedirTexto(caminho: string): Promise<string> {
   const headers = new Headers();
   const token = await tokenAtual();
   if (token) headers.set("Authorization", `Bearer ${token}`);
-  const resposta = await fetch(`/api${caminho}`, { headers });
+  const resposta = await fetch(`${BASE}/api${caminho}`, { headers });
   if (resposta.status === 401) aoPerderSessao();
   if (!resposta.ok) throw lerErro(resposta.status, await resposta.json().catch(() => null));
   return resposta.text();
@@ -114,7 +118,7 @@ export async function perguntarAoAssistente(
   const headers = new Headers({ "content-type": "application/json" });
   const token = await tokenAtual();
   if (token) headers.set("Authorization", `Bearer ${token}`);
-  const resposta = await fetch("/api/assistente", { method: "POST", headers, body: JSON.stringify(corpo), signal: sinal });
+  const resposta = await fetch(`${BASE}/api/assistente`, { method: "POST", headers, body: JSON.stringify(corpo), signal: sinal });
   if (resposta.status === 401) aoPerderSessao();
   if (!resposta.ok || !resposta.body) throw lerErro(resposta.status, await resposta.json().catch(() => null));
   const leitor = resposta.body.pipeThrough(new TextDecoderStream()).getReader();

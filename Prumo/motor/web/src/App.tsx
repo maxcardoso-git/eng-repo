@@ -146,7 +146,10 @@ const roteador = createBrowserRouter([
       { path: "*", element: <NaoEncontrada /> },
     ],
   },
-]);
+], {
+  // subdiretório do build (--base do Vite, ex.: /Prumo/); na raiz, "/"
+  basename: import.meta.env.BASE_URL.replace(/\/$/, "") || "/",
+});
 
 type Estado =
   | { fase: "carregando" }

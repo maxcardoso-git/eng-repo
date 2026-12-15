@@ -10,7 +10,9 @@ WORKDIR /web
 COPY motor/web/package.json motor/web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY motor/web/ ./
-RUN npm run build
+# Subdiretório em que o web app é servido atrás do proxy (ex.: /Prumo/). Padrão: a raiz.
+ARG BASE_PATH=/
+RUN npm run build -- --base="$BASE_PATH"
 
 # --- motor ---------------------------------------------------------------------------------------
 FROM python:3.12-slim AS motor

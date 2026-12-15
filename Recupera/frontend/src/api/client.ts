@@ -303,6 +303,12 @@ const MENSAGENS: Record<number, string> = {
   503: 'A aplicação está indisponível. Tente de novo em instantes.',
 }
 
+/**
+ * Prefixo do subdiretório em que a aplicação é servida (ex.: '/Recupera'), vindo do `--base` do build do Vite.
+ * Na raiz (desenvolvimento), fica vazio e as URLs continuam '/api/...'.
+ */
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, '')
+
 function csrf(): string {
   const c = document.cookie.split('; ').find(x => x.startsWith('XSRF-TOKEN='))
   return c ? decodeURIComponent(c.slice('XSRF-TOKEN='.length)) : ''
@@ -320,7 +326,7 @@ async function pedir<T>(metodo: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, 
   else if (corpo !== undefined) { headers['Content-Type'] = 'application/json'; body = JSON.stringify(corpo) }
   let r: Response
   try {
-    r = await fetch(url, { method: metodo, headers, body, credentials: 'same-origin' })
+    r = await fetch(BASE + url, { method: metodo, headers, body, credentials: 'same-origin' })
   } catch {
     throw new ApiErro(0, 'Sem conexão com a aplicação. Confira a rede e tente de novo.')
   }
@@ -340,7 +346,7 @@ const get = <T,>(url: string) => pedir<T>('GET', url)
 function enviar(url: string, form: FormData, aoProgresso: (pct: number) => void): Promise<Tarefa> {
   return new Promise((resolve, reject) => {
     const x = new XMLHttpRequest()
-    x.open('POST', url)
+    x.open('POST', BASE + url)
     x.setRequestHeader('X-XSRF-TOKEN', csrf())
     x.setRequestHeader('Accept', 'application/json')
     x.upload.onprogress = e => { if (e.lengthComputable) aoProgresso(Math.round((e.loaded / e.total) * 100)) }
@@ -375,7 +381,7 @@ export const api = {
   tarefa: (id: string) => get<Tarefa>(`/api/base/tarefa/${id}`),
   previaApagar: () => get<{ tipo: string; contagens: Record<string, number> }>('/api/base/apagar'),
   apagar: () => pedir<{ apagado: Record<string, number> }>('DELETE', '/api/base?confirmacao=APAGAR'),
-  lotesCsvUrl: '/api/base/lotes.csv',
+  lotesCsvUrl: `${BASE}/api/base/lotes.csv`,
   carga: (id: number) => get<Carga>(`/api/cargas/${id}`),
 
   // cobertura
@@ -388,7 +394,7 @@ export const api = {
     get<IndicadorResposta<V, L>>(`/api/f${frente}/indicadores/${codigo}?${query}`),
   lista: <T,>(frente: 1 | 2 | 3, nome: string, query: string, pagina = 0, limite = 25) =>
     get<{ linhas: T[]; pagina: number; limite: number }>(`/api/f${frente}/listas/${nome}?${query}&pagina=${pagina}&limite=${limite}`),
-  csvUrl: (frente: 1 | 2 | 3, nome: string, query: string) => `/api/f${frente}/listas/${nome}?${query}&formato=csv`,
+  csvUrl: (frente: 1 | 2 | 3, nome: string, query: string) => `${BASE}/api/f${frente}/listas/${nome}?${query}&formato=csv`,
   agente: (frente: 1 | 2 | 3, pergunta: string, query: string) =>
     pedir<RespostaAgente>('POST', `/api/f${frente}/agente?${query}`, { pergunta }),
   atalhosAgente: (frente: 1 | 2 | 3, query: string) => get<AtalhosAgente>(`/api/f${frente}/agente/atalhos?${query}`),
@@ -402,7 +408,7 @@ export const api = {
   analisePonto: (n: number, query: string) => get<AnalisePonto>(`/api/pontos/${n}/analise?${query}`),
   listaPonto: (n: number, query: string, pagina = 0, limite = 25) =>
     get<ListaPonto>(`/api/pontos/${n}/lista?${query}&pagina=${pagina}&limite=${limite}`),
-  csvPonto: (n: number, query: string) => `/api/pontos/${n}/lista?${query}&formato=csv`,
+  csvPonto: (n: number, query: string) => `${BASE}/api/pontos/${n}/lista?${query}&formato=csv`,
   rupturas: (query: string) => get<Rupturas>(`/api/f1/rupturas?${query}`),
   painelF1: (query: string) => get<PainelF1>(`/api/f1/painel?${query}`),
   painelF2: (query: string) => get<PainelF2>(`/api/f2/painel?${query}`),
