@@ -1,0 +1,19 @@
+# Infra local da POC: Postgres 16 e Ollama (modelo local para o agente). Backend e frontend rodam fora do Docker em dev.
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: recupera
+      POSTGRES_USER: recupera
+      POSTGRES_PASSWORD: recupera
+    ports: ["5432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    command: ["postgres", "-c", "shared_buffers=512MB", "-c", "work_mem=64MB", "-c", "maintenance_work_mem=256MB"]
+  ollama:
+    image: ollama/ollama:latest
+    ports: ["11434:11434"]
+    volumes: ["ollama:/root/.ollama"]
+    # depois de subir: docker compose exec ollama ollama pull llama3.1:8b
+volumes:
+  pgdata:
+  ollama:

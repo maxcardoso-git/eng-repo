@@ -1,0 +1,38 @@
+# Sistema
+.DS_Store
+Thumbs.db
+
+# Backend
+backend/target/
+*.class
+*.log
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/*.tsbuildinfo
+frontend/coverage/
+
+# Editor
+.idea/
+.vscode/
+*.iml
+
+# Segredos e ambiente: nunca no repositorio (CLAUDE.md, regra 1; doc 12, secao 12)
+.env
+.env.*
+!.env.example
+.secrets
+*.pem
+*.key
+
+# Bases reais da Vivo ficam fora do repositorio. So a base ficticia e a amostra sintetica entram.
+dados-reais/
+*.xlsb
+*.xlsx
+
+# Python
+__pycache__/
+*.pyc
+.venv/

@@ -1,0 +1,6 @@
+# Contexto do build da API (backend/Dockerfile, contexto na raiz): só o que o jar precisa.
+# Documentos, bases reais e segredos nunca entram na imagem.
+*
+!backend/pom.xml
+!backend/src
+!scripts/base_ficticia
