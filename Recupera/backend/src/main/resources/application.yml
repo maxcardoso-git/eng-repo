@@ -1,0 +1,65 @@
+spring:
+  application:
+    name: recupera-poc
+  datasource:
+    # Em desenvolvimento, o Postgres do docker-compose.yml. Em servidor, sempre por variavel de ambiente.
+    url: ${RECUPERA_DB_URL:jdbc:postgresql://localhost:5432/recupera}
+    username: ${RECUPERA_DB_USUARIO:recupera}
+    password: ${RECUPERA_DB_SENHA:recupera}
+  jpa:
+    hibernate:
+      ddl-auto: validate      # o esquema e do Flyway; JPA so valida
+    open-in-view: false
+    properties:
+      hibernate.jdbc.batch_size: 500
+  flyway:
+    enabled: true
+  servlet:
+    multipart:
+      max-file-size: 2GB
+      max-request-size: 2GB
+      file-size-threshold: 1MB
+  ai:
+    ollama:
+      base-url: ${RECUPERA_OLLAMA_URL:http://localhost:11434}
+      chat:
+        options:
+          model: ${RECUPERA_OLLAMA_MODELO:llama3.1:8b}
+          temperature: 0.1
+
+recupera:
+  agente:
+    # Vazio: modo sem modelo, respostas montadas por regra (docs/12, secao 7). "ollama": o modelo local reescreve.
+    provedor: ${RECUPERA_AGENTE_PROVEDOR:}
+    limite-segundos: ${RECUPERA_AGENTE_LIMITE_SEGUNDOS:90}
+  carga:
+    lote: 5000            # linhas por lote na importacao
+  parametros:
+    regua-x-meses: 5      # default do parametro X da regua reversa
+    regua-n-visitas: 3    # default do parametro N (visitas)
+    regua-n-parceiros: 2  # default do parametro N (parceiros)
+  seguranca:
+    max-falhas: 5         # tentativas seguidas antes do bloqueio
+    bloqueio-minutos: 15
+    cookie-seguro: ${RECUPERA_COOKIE_SEGURO:false}   # true atras de HTTPS
+  usuario-inicial:        # so na primeira subida, com a tabela usuario vazia
+    login: ${RECUPERA_USUARIO_INICIAL:}
+    senha: ${RECUPERA_SENHA_INICIAL:}
+    nome: ${RECUPERA_NOME_INICIAL:}
+
+server:
+  port: ${RECUPERA_PORTA:8080}
+  forward-headers-strategy: native    # IP de origem e HTTPS vindos do proxy (nginx)
+  servlet:
+    session:
+      timeout: 60m                    # sessao expira depois de 1 hora sem uso
+      cookie:
+        name: RECUPERA_SESSAO
+        http-only: true
+        same-site: strict
+        secure: ${RECUPERA_COOKIE_SEGURO:false}
+
+logging:
+  level:
+    br.com.eng.recupera: INFO
+  # Nunca logar linhas da base: elas contem dado pessoal. Ver CLAUDE.md, regra 1.

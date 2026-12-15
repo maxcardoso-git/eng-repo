@@ -1,0 +1,68 @@
+import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { SessaoProvider, RequerSessao } from './contexto/Sessao'
+import { BaseProvider } from './contexto/Base'
+import { Shell } from './components/Shell'
+import { Entrar } from './pages/Entrar'
+import { Inicio } from './pages/Inicio'
+import { Dados } from './pages/Dados'
+import { Cobertura } from './pages/Cobertura'
+import { PainelF1 } from './pages/f1/Painel'
+import { ListaF1 } from './pages/f1/Lista'
+import { RupturasF1 } from './pages/f1/Rupturas'
+import { PainelF2 } from './pages/f2/Painel'
+import { PerfilF2 } from './pages/f2/Perfil'
+import { ParceirosF2 } from './pages/f2/Parceiros'
+import { PainelF3 } from './pages/f3/Painel'
+import { ReguaF3 } from './pages/f3/Regua'
+import { CurvaF3 } from './pages/f3/Curva'
+import { Medida } from './pages/Medida'
+import { AnalisePonto } from './pages/ponto/Analise'
+import { ListaPonto } from './pages/ponto/Lista'
+import { Ordem } from './pages/Ordem'
+import { Integracao, Integracoes } from './pages/Integracoes'
+import { Parametros } from './pages/Parametros'
+import { Agente } from './pages/Agente'
+import { NaoEncontrada } from './pages/EmConstrucao'
+
+/**
+ * Rotas (docs/12, secao 4). /entrar e a unica publica; o resto exige sessao e roda dentro do Shell.
+ * O estado da base so e lido depois da sessao confirmada.
+ */
+export default function App() {
+  return (
+    <BrowserRouter>
+      <SessaoProvider>
+        <Routes>
+          <Route path="/entrar" element={<Entrar />} />
+          <Route element={<RequerSessao />}>
+            <Route element={<BaseProvider><Shell /></BaseProvider>}>
+              <Route index element={<Inicio />} />
+              <Route path="dados" element={<Dados />} />
+              <Route path="cobertura" element={<Cobertura />} />
+              <Route path="f1" element={<PainelF1 />} />
+              <Route path="f1/lista/:tipo" element={<ListaF1 />} />
+              <Route path="f1/rupturas" element={<RupturasF1 />} />
+              <Route path="f1/agente" element={<Agente key="f1" frente={1} />} />
+              <Route path="f2" element={<PainelF2 />} />
+              <Route path="f2/perfil/:codigo" element={<PerfilF2 />} />
+              <Route path="f2/parceiros" element={<ParceirosF2 />} />
+              <Route path="f2/agente" element={<Agente key="f2" frente={2} />} />
+              <Route path="f3" element={<PainelF3 />} />
+              <Route path="f3/regua" element={<ReguaF3 />} />
+              <Route path="f3/curva" element={<CurvaF3 />} />
+              <Route path="f3/agente" element={<Agente key="f3" frente={3} />} />
+              <Route path="ponto/:n" element={<AnalisePonto />} />
+              <Route path="ponto/:n/lista" element={<ListaPonto />} />
+              <Route path="ordem/:id" element={<Ordem />} />
+              <Route path="integracoes" element={<Integracoes />} />
+              <Route path="integracoes/:id" element={<Integracao />} />
+              <Route path="medida" element={<Medida />} />
+              <Route path="parametros" element={<Parametros />} />
+              <Route path="*" element={<NaoEncontrada />} />
+            </Route>
+          </Route>
+        </Routes>
+      </SessaoProvider>
+    </BrowserRouter>
+  )
+}

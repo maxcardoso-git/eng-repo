@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest'
+import { CHAVES, ROTULOS, aplicarFiltro, rotuloValor, semChaves } from './useFiltros'
+import { FAIXAS, GRUPOS_DO_PONTO, PERIODOS } from './useOpcoes'
+
+describe('useFiltros', () => {
+  it('toda chave tem rotulo e corresponde ao contrato da API', () => {
+    for (const k of CHAVES) expect(ROTULOS[k]).toBeTruthy()
+    expect(CHAVES).toContain('safra')
+    expect(CHAVES).toContain('faixaIdade')
+  })
+})
+
+describe('aplicarFiltro', () => {
+  const p = (q: string) => new URLSearchParams(q)
+
+  it('trocar: clique em barra deixa so o valor clicado e preserva as outras chaves', () => {
+    const r = aplicarFiltro(p('cluster=A&cluster=B&uf=SP'), 'cluster', 'C')
+    expect(r.getAll('cluster')).toEqual(['C'])
+    expect(r.getAll('uf')).toEqual(['SP'])
+  })
+
+  it('trocar: clicar de novo num valor escolhido tira so ele', () => {
+    expect(aplicarFiltro(p('cluster=A&cluster=B'), 'cluster', 'A').getAll('cluster')).toEqual(['B'])
+    expect(aplicarFiltro(p('cluster=A'), 'cluster', 'A').has('cluster')).toBe(false)
+  })
+
+  it('somar: a caixa de escolha multipla liga e desliga sem perder os outros valores', () => {
+    const r = aplicarFiltro(p('cluster=A'), 'cluster', 'B', 'somar')
+    expect(r.getAll('cluster')).toEqual(['A', 'B'])
+    expect(aplicarFiltro(r, 'cluster', 'A', 'somar').getAll('cluster')).toEqual(['B'])
+  })
+
+  it('fixar: deixa so o valor, mesmo ja escolhido', () => {
+    expect(aplicarFiltro(p('safra=2025&safra=2026'), 'safra', '2025', 'fixar').getAll('safra')).toEqual(['2025'])
+  })
+
+  it('nao altera os parametros recebidos', () => {
+    const original = p('cluster=A')
+    aplicarFiltro(original, 'cluster', 'B', 'somar')
+    expect(original.toString()).toBe('cluster=A')
+  })
+})
+
+describe('chaves do ponto', () => {
+  it('semChaves tira grupo e periodo ao sair do ponto e preserva os outros filtros, inclusive repetidos', () => {
+    expect(semChaves('cluster=A&cluster=B&grupo=FORA&periodo=12m&safra=2026')).toBe('cluster=A&cluster=B&safra=2026')
+    expect(semChaves('grupo=FORA')).toBe('')
+  })
+
+  it('todo valor fixo que vira chip tem nome legivel, e valor desconhecido aparece como veio', () => {
+    for (const g of Object.values(GRUPOS_DO_PONTO).flat()) expect(rotuloValor('grupo', g)).not.toBe(g)
+    for (const p of PERIODOS) expect(rotuloValor('periodo', p)).not.toBe(p)
+    for (const f of FAIXAS) expect(rotuloValor('faixaIdade', f)).not.toBe(f)
+    expect(rotuloValor('cluster', '(RJ) RIO DE JANEIRO')).toBe('(RJ) RIO DE JANEIRO')
+  })
+})

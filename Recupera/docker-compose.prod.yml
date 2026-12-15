@@ -1,0 +1,61 @@
+# Recupera+ em servidor: Postgres, API e interface. Só a interface publica porta, e só em 127.0.0.1:
+# o nginx do servidor termina o HTTPS e encaminha para ela (deploy/nginx-servidor.conf).
+#   docker compose -f docker-compose.prod.yml up -d --build
+# Segredos no .env ao lado deste arquivo (fora do git, chmod 600). Ver README, seção "Servidor".
+# Sem Ollama: o agente responde por regra. Para o modelo local, suba o Ollama e acrescente ao serviço api
+# RECUPERA_AGENTE_PROVEDOR=ollama e RECUPERA_OLLAMA_URL.
+name: recupera
+
+x-log: &log
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: recupera
+      POSTGRES_USER: recupera
+      POSTGRES_PASSWORD: ${RECUPERA_DB_SENHA:?defina RECUPERA_DB_SENHA no .env}
+      TZ: America/Sao_Paulo
+    command: ["postgres", "-c", "shared_buffers=512MB", "-c", "work_mem=64MB", "-c", "maintenance_work_mem=256MB"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    shm_size: 256m
+    mem_limit: 2g
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U recupera -d recupera"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    logging: *log
+
+  api:
+    build: { context: ., dockerfile: backend/Dockerfile }
+    image: recupera-api
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      RECUPERA_DB_URL: jdbc:postgresql://db:5432/recupera
+      RECUPERA_DB_USUARIO: recupera
+      RECUPERA_DB_SENHA: ${RECUPERA_DB_SENHA:?defina RECUPERA_DB_SENHA no .env}
+      RECUPERA_USUARIO_INICIAL: ${RECUPERA_USUARIO_INICIAL:-}
+      RECUPERA_SENHA_INICIAL: ${RECUPERA_SENHA_INICIAL:-}
+      RECUPERA_NOME_INICIAL: ${RECUPERA_NOME_INICIAL:-}
+      RECUPERA_COOKIE_SEGURO: "true"
+    mem_limit: 3g
+    logging: *log
+
+  web:
+    build: ./frontend
+    image: recupera-web
+    restart: unless-stopped
+    depends_on:
+      api: { condition: service_healthy }
+    ports: ["127.0.0.1:${RECUPERA_PORTA_WEB:-3500}:80"]
+    mem_limit: 256m
+    logging: *log
+
+volumes:
+  pgdata:
