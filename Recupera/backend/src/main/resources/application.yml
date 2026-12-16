@@ -30,8 +30,14 @@ spring:
 recupera:
   agente:
     # Vazio: modo sem modelo, respostas montadas por regra (docs/12, secao 7). "ollama": o modelo local reescreve.
+    # "gemini": a Gemini API reescreve (chave em recupera.gemini.chave). Sem chave, volta ao modo sem modelo.
     provedor: ${RECUPERA_AGENTE_PROVEDOR:}
     limite-segundos: ${RECUPERA_AGENTE_LIMITE_SEGUNDOS:90}
+  gemini:
+    chave: ${RECUPERA_GEMINI_CHAVE:}
+    modelo: ${RECUPERA_GEMINI_MODELO:gemini-3.8-flash}
+    pensamento: ${RECUPERA_GEMINI_PENSAMENTO:low}   # nivel de raciocinio: low, medium, high (vazio: padrao do modelo)
+    max-tokens: 4096                                 # inclui os tokens de raciocinio
   carga:
     lote: 5000            # linhas por lote na importacao
   parametros:

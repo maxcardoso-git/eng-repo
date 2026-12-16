@@ -12,8 +12,6 @@ import br.com.eng.recupera.painel.PainelController;
 import br.com.eng.recupera.ponto.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -38,7 +36,8 @@ import static br.com.eng.recupera.ponto.Texto.*;
  * recebe cadastro: so recebe o texto ja montado (agregados, datas e identificadores de ordem) para reescrever.
  *
  * Modo sem modelo (obrigatorio): sem recupera.agente.provedor, a resposta e a montada por regra, com o rotulo
- * "Resposta montada por regra". Com provedor "ollama", o modelo local reescreve; se falhar ou demorar, volta a regra.
+ * "Resposta montada por regra". Com provedor "ollama" (modelo local) ou "gemini", o modelo reescreve; se falhar ou
+ * demorar, volta a regra. A escolha fica em ProvedorModelo.
  *
  * O agente nao dispara, nao altera ordem, nao decide baixa e nao escreve mensagem final (CLAUDE.md, regras 2, 8 e 9).
  */
@@ -47,7 +46,6 @@ public class AgenteService {
     private static final Logger log = LoggerFactory.getLogger(AgenteService.class);
 
     public static final String ROTULO_REGRA = "Resposta montada por regra";
-    public static final String ROTULO_MODELO = "Resposta do modelo local, sobre as mesmas consultas das telas";
 
     private static final String SISTEMA = """
         Você é o agente do Recupera+, ferramenta de análise da logística reversa da Vivo.
@@ -67,22 +65,28 @@ public class AgenteService {
     private final RupturasController rupturas;
     private final LoteService lotes;
     private final F1Ind01OrdensSemContato ind01;
-    private final ChatClient chat;
+    private final ModeloDeTexto modelo;
     private final int limiteSegundos;
 
     public AgenteService(NamedParameterJdbcTemplate jdbc, BaseService base, PontoService pontos, PontoRepository repo,
                          PainelController painel, OrdemController ordem, RupturasController rupturas, LoteService lotes,
-                         F1Ind01OrdensSemContato ind01, ObjectProvider<ChatClient.Builder> builder,
-                         @Value("${recupera.agente.provedor:}") String provedor,
+                         F1Ind01OrdensSemContato ind01, ProvedorModelo provedor,
                          @Value("${recupera.agente.limite-segundos:90}") int limiteSegundos) {
         this.jdbc = jdbc; this.base = base; this.pontos = pontos; this.repo = repo; this.painel = painel; this.ordem = ordem;
         this.rupturas = rupturas; this.lotes = lotes; this.ind01 = ind01; this.limiteSegundos = limiteSegundos;
-        ChatClient.Builder b = "ollama".equalsIgnoreCase(provedor == null ? "" : provedor.strip()) ? builder.getIfAvailable() : null;
-        this.chat = b == null ? null : b.defaultSystem(SISTEMA).build();
-        log.info(chat == null ? "Agente sem modelo: respostas montadas por regra." : "Agente com modelo local (Ollama).");
+        this.modelo = provedor.ativo();
     }
 
-    public boolean comModelo() { return chat != null; }
+    public boolean comModelo() { return modelo != null; }
+
+    /** Rotulo da resposta escrita pelo modelo: diz qual modelo, para a Vivo saber de onde veio o texto. */
+    private String rotuloModelo() { return "Resposta do " + modelo.descricao() + ", sobre as mesmas consultas das telas"; }
+
+    /** Motivo da falha para o log: so a classe, o codigo HTTP ou o status do provedor, nunca o texto enviado. */
+    static String motivo(Throwable e) {
+        Throwable c = e instanceof java.util.concurrent.ExecutionException && e.getCause() != null ? e.getCause() : e;
+        return c instanceof ModeloDeTexto.FalhaModelo ? c.getMessage() : c.getClass().getSimpleName();
+    }
 
     // ------------------------------------------------------------------------------------------------ contexto
 
@@ -277,15 +281,16 @@ public class AgenteService {
 
         String texto = r.texto.toString();
         String modo = "REGRA";
-        if (chat != null && r.modeloPode) {
+        if (modelo != null && r.modeloPode) {
             try {
                 String doModelo = CompletableFuture.supplyAsync(() -> chamarModelo(original, r, k))
                         .get(limiteSegundos, TimeUnit.SECONDS);
                 if (doModelo != null && !doModelo.isBlank()) { texto = limpar(doModelo); modo = "MODELO"; }
             } catch (Exception e) {
-                // so a classe do erro: a mensagem poderia repetir o texto enviado
-                log.warn("Agente: o modelo local não respondeu ({}). Resposta por regra.", e.getClass().getSimpleName());
-                r.aviso = "O modelo local não respondeu a tempo. Esta resposta foi montada por regra.";
+                // so o motivo seguro: a mensagem do erro poderia repetir o texto enviado
+                log.warn("Agente: o {} não respondeu ({}). Resposta por regra.", modelo.descricao(), motivo(e));
+                r.aviso = "O " + modelo.descricao() + (e instanceof java.util.concurrent.TimeoutException
+                        ? " não respondeu a tempo." : " não respondeu.") + " Esta resposta foi montada por regra.";
             }
         }
 
@@ -293,7 +298,7 @@ public class AgenteService {
         m.put("pergunta", original);
         m.put("resposta", texto);
         m.put("modo", modo);
-        m.put("rotuloModo", "MODELO".equals(modo) ? ROTULO_MODELO : ROTULO_REGRA);
+        m.put("rotuloModo", "MODELO".equals(modo) ? rotuloModelo() : ROTULO_REGRA);
         m.put("intencao", r.intencao);
         m.put("campos", new ArrayList<>(r.campos));
         m.put("fontes", new ArrayList<>(r.fontes));
@@ -756,8 +761,8 @@ public class AgenteService {
         m.put("frente", frente);
         m.put("atalhos", l.stream().map(a -> Map.of("pergunta", a.pergunta(), "sobre", a.sobre())).toList());
         m.put("aguardando", PENDENTES.stream().filter(pd -> pd.frente() == frente).findFirst().map(AgenteService::aguardandoMapa).orElse(null));
-        m.put("modo", chat == null ? "REGRA" : "MODELO");
-        m.put("rotuloModo", chat == null ? ROTULO_REGRA : ROTULO_MODELO);
+        m.put("modo", modelo == null ? "REGRA" : "MODELO");
+        m.put("rotuloModo", modelo == null ? ROTULO_REGRA : rotuloModelo());
         if (temBase) {
             var f = FiltroSql.completo(k.c().filtros(), "a");
             m.put("ordens", jdbc.queryForObject("select coalesce(sum(ordens), 0) from agg_ordem a where " + f.where(), f.params(), Long.class));
@@ -789,22 +794,21 @@ public class AgenteService {
                 + cartao.rotulo() + "." + (cartao.nota() == null ? "" : " " + cartao.nota()) + " Campos de origem: "
                 + String.join(", ", campos) + ". Rascunho preparado pelo agente; revise antes de registrar.";
         String texto = regra, origem = "Rascunho do agente, montado por regra", modo = "REGRA";
-        if (chat != null) {
+        if (modelo != null) {
             try {
                 String tipo = String.valueOf(previa.get("tipoTexto")), destino = String.valueOf(previa.get("destinoRotulo"));
-                String doModelo = CompletableFuture.supplyAsync(() -> chat.prompt().user(u -> u.text("""
-                        Reescreva o texto abaixo como {tipo} para {destino}, em até seis frases, mantendo todos os números,
-                        a data de corte e a lista de campos. Não escreva mensagem ao cliente.
-
-                        {texto}""").param("tipo", tipo).param("destino", destino).param("texto", regra)).call().content())
+                String instrucao = "Reescreva o texto abaixo como " + tipo + " para " + destino + ", em até seis frases,"
+                        + " mantendo todos os números, a data de corte e a lista de campos. Não escreva mensagem ao cliente.\n\n"
+                        + regra;
+                String doModelo = CompletableFuture.supplyAsync(() -> modelo.responder(SISTEMA, instrucao))
                         .get(limiteSegundos, TimeUnit.SECONDS);
                 if (doModelo != null && !doModelo.isBlank()) {
                     texto = limpar(doModelo);
-                    origem = "Rascunho do agente, modelo local";
+                    origem = "Rascunho do agente, " + modelo.descricao();
                     modo = "MODELO";
                 }
             } catch (Exception e) {
-                log.warn("Agente: o modelo local não respondeu ao rascunho ({}). Rascunho por regra.", e.getClass().getSimpleName());
+                log.warn("Agente: o {} não respondeu ao rascunho ({}). Rascunho por regra.", modelo.descricao(), motivo(e));
             }
         }
         Map<String, Object> m = new LinkedHashMap<>();
@@ -823,8 +827,7 @@ public class AgenteService {
                 : k.filtrada() ? k.c().filtros().comoMapa().toString() : "nenhum";
         String contexto = "Filtros: " + filtros + "\nData de corte: " + dia(k.c().corte()) + "\nResultado das consultas:\n" + r.texto
                 + "\nCampos de origem: " + String.join(", ", r.campos) + "\nFonte: " + String.join(", ", r.fontes);
-        return chat.prompt().user(u -> u.text("Pergunta: {p}\n\n{ctx}\n\nResponda à pergunta com esses dados.")
-                .param("p", pergunta).param("ctx", contexto)).call().content();
+        return modelo.responder(SISTEMA, "Pergunta: " + pergunta + "\n\n" + contexto + "\n\nResponda à pergunta com esses dados.");
     }
 
     /** Sem traco longo na interface (CLAUDE.md, regra 7). */

@@ -9,3 +9,10 @@ services:
     build:
       args:
         BASE_PATH: /Recupera/
+  # Agente com a Gemini API (decisao de 16/12: no lugar do Ollama). Sem GEMINI_API_KEY no .env, responde por regra.
+  # O agente so envia o texto montado por regra (agregados, datas, numeros de ordem), nunca cadastro.
+  api:
+    environment:
+      RECUPERA_AGENTE_PROVEDOR: ${RECUPERA_AGENTE_PROVEDOR:-gemini}
+      RECUPERA_GEMINI_CHAVE: ${GEMINI_API_KEY:-}
+      RECUPERA_GEMINI_MODELO: ${RECUPERA_GEMINI_MODELO:-gemini-3.8-flash}
