@@ -23,9 +23,10 @@ compose de cada uma. **Não usar** o perfil `caddy` do Prumo nem o `Recupera/doc
 ## Branches
 
 - `main`: onde o desenvolvedor sobe as atualizações.
-- `prod`: a `main` mais os ajustes para rodar aqui. É a branch que fica na VM.
+- `prod`: a branch que fica na VM. Recebe a `main` por merge.
 
-O que a `prod` tem a mais que a `main`:
+Em 17/12/2026 a `main` recebeu tudo o que a `prod` tinha: as duas apontaram para o mesmo commit.
+Desde então o dev trabalha sobre estes ajustes, feitos para rodar aqui:
 
 - frontends aceitam um subdiretório no build (`BASE_PATH`, padrão `/`, sem efeito em dev):
   `Recupera/frontend` e `Prumo/motor/web` (roteador, chamadas à API, logo, retorno do Entra ID) e os
@@ -46,8 +47,8 @@ git merge origin/main          # conflito só se o dev mexeu nas mesmas linhas
 git push origin prod
 ```
 
-Se o ajuste de subdiretório for incorporado à `main`, a `prod` passa a diferir só nos
-`docker-compose.vm.yml` e nesta pasta.
+Um ajuste novo de VM pode ir primeiro para a `prod` e depois para a `main` (fast-forward, se o dev
+não tiver subido nada no meio; senão, merge da `prod` na `main`).
 
 ## Atualizar uma aplicação
 
@@ -115,10 +116,14 @@ sudo deploy-vm/nginx/instalar.sh
 
 Hoje: autoassinado para o IP e o domínio (`/etc/nginx/ssl/pocs-vivo.crt`, um ano).
 
-Quando o DNS de `pocs-vivo.br.engineering` apontar para a VM, sem proxy na frente:
+O nginx já atende o domínio (bloco `server_name pocs-vivo.br.engineering`), a porta **80** já está
+liberada (tag `allow-http-https`) e o certbot já está instalado. Falta só o DNS: um registro **A**
+`pocs-vivo.br.engineering → 34.42.114.146` na zona `br.engineering` (Route53), sem proxy na frente.
+Com ele no ar:
 
-1. Liberar a porta **80** no firewall do GCP (o Let's Encrypt valida por HTTP).
-2. `sudo deploy-vm/certificado-letsencrypt.sh [email]`
+```bash
+sudo deploy-vm/certificado-letsencrypt.sh [email]
+```
 
 O script confere o DNS, emite o certificado, troca o do domínio e recarrega o nginx. A renovação
 é automática (timer do certbot, com reload do nginx). O acesso pelo IP continua autoassinado.
