@@ -28,7 +28,7 @@ public class AcaoRegistradaService {
 
     private static final String ACOES = """
         select l.id, l.criada_em, l.usuario, l.data_corte, l.piloto, l.texto, l.filtros, l.origem, l.fora_acao_aberta,
-               l.encerrada_em, l.encerrada_por, l.ponto_numero, p.nome situacao, p.slug, p.frente, p.acao sugerido, p.medida,
+               l.encerrada_em, l.encerrada_por, l.ponto_numero, coalesce(l.rotulo, p.nome) situacao, case when l.rotulo is null then p.slug end slug, l.frente, coalesce(l.rotulo, p.acao) sugerido, p.medida,
                t.id tarefa, t.destino, t.protocolo, t.situacao tarefa_situacao, ds.nome tarefa_nome, t.recebida_em, t.aceito,
                t.executado, t.complemento, t.baixa_por, t.baixa_em,
                (select count(*) from acao_lote_ordem ao where ao.acao_lote_id = l.id and coalesce(ao.grupo, 'ACAO') = 'ACAO') recebem,

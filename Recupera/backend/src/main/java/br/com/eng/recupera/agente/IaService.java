@@ -81,6 +81,7 @@ public class IaService {
         if (l != null) {
             t.append("Comportamento: ").append(l.get("comportamento")).append('\n');
             if (l.get("potencial") instanceof Map<?, ?> p && p.get("texto") != null) t.append("Potencial observado: ").append(p.get("texto")).append('\n');
+            if (l.get("troca") instanceof Map<?, ?> tr && tr.get("texto") != null) t.append(tr.get("texto")).append('\n');
         }
         var sug = (List<Map<String, Object>>) d.get("sugeridas");
         if (sug != null) for (var s : sug)
@@ -92,6 +93,70 @@ public class IaService {
         jdbc.update("insert into leitura_ordem (ordem, carga_base_id, texto, modelo) values (:o, :c, :t, :m) on conflict do nothing",
                 new MapSqlParameterSource("o", ordem).addValue("c", carga).addValue("t", texto).addValue("m", modelo.descricao()));
         return Map.of("texto", texto, "origem", modelo.descricao(), "guardada", false);
+    }
+
+    // ------------------------------------------------------------------------------------------------ 9.3
+
+    private static final java.util.regex.Pattern NUMERO = java.util.regex.Pattern.compile("\\d[\\d.,]*\\d|\\d");
+
+    /**
+     * Resumo da carga: as linhas ja vem calculadas, cada uma com o numero e o atalho. O modelo so reescreve o texto de cada
+     * linha; a linha reescrita que perder algum numero volta ao texto por regra. Guardado por carga. Devolve a origem do texto.
+     */
+    @SuppressWarnings("unchecked")
+    public String resumoCarga(long carga, List<Map<String, Object>> linhas) {
+        var guardado = jdbc.queryForList("select linhas::text, modelo from resumo_carga where carga_base_id = :c", Map.of("c", carga));
+        if (!guardado.isEmpty()) {
+            try {
+                var textos = new com.fasterxml.jackson.databind.ObjectMapper().readValue((String) guardado.get(0).get("linhas"), List.class);
+                if (textos.size() == linhas.size()) {
+                    for (int i = 0; i < linhas.size(); i++) linhas.get(i).put("texto", textos.get(i));
+                    return (String) guardado.get(0).get("modelo");
+                }
+            } catch (Exception ignorada) { /* recalcula */ }
+        }
+        if (modelo == null || linhas.isEmpty() || !emCurso.add(carga)) return "regra";
+        var copia = linhas.stream().map(l -> (String) l.get("texto")).toList();
+        CompletableFuture.runAsync(() -> {
+            try { escreverResumo(carga, copia); } finally { emCurso.remove(carga); }
+        });
+        return "regra";
+    }
+
+    private final Set<Long> emCurso = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    private void escreverResumo(long carga, List<String> originais) {
+        var linhas = new ArrayList<Map<String, Object>>();
+        for (String t : originais) { Map<String, Object> m = new HashMap<>(); m.put("texto", t); linhas.add(m); }
+        var pedido = new StringBuilder("Reescreva cada linha abaixo em português claro, para quem acompanha a operação. Mantenha a mesma "
+                + "quantidade de linhas, na mesma ordem, uma por linha, começando com o número da linha e ponto (\"1. \"). Mantenha todos "
+                + "os números exatamente como estão e marque os principais com **. No máximo 25 palavras por linha.\n\n");
+        for (int i = 0; i < linhas.size(); i++) pedido.append(i + 1).append(". ").append(linhas.get(i).get("texto")).append('\n');
+        String r = chamar(pedido.toString());
+        if (r == null) return;
+        var novas = new HashMap<Integer, String>();
+        for (String l : r.split("\\R")) {
+            var m = java.util.regex.Pattern.compile("^\\s*(\\d)\\.\\s+(.+)$").matcher(l);
+            if (m.matches()) novas.put(Integer.parseInt(m.group(1)), m.group(2).strip());
+        }
+        boolean algum = false;
+        var textos = new ArrayList<String>();
+        for (int i = 0; i < linhas.size(); i++) {
+            String orig = (String) linhas.get(i).get("texto"), nova = novas.get(i + 1);
+            boolean ok = nova != null;
+            if (ok) {
+                var m = NUMERO.matcher(orig.replace("**", ""));
+                while (m.find()) if (!nova.replace("**", "").contains(m.group())) { ok = false; break; }
+            }
+            if (ok) { linhas.get(i).put("texto", nova); algum = true; }
+            textos.add((String) linhas.get(i).get("texto"));
+        }
+        if (!algum) return;
+        try {
+            jdbc.update("insert into resumo_carga (carga_base_id, linhas, modelo) values (:c, cast(:l as jsonb), :m) on conflict do nothing",
+                    new MapSqlParameterSource("c", carga).addValue("l", new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(textos))
+                            .addValue("m", modelo.descricao()));
+        } catch (Exception e) { log.warn("IA: resumo da carga não foi guardado ({}).", e.getClass().getSimpleName()); }
     }
 
     // ------------------------------------------------------------------------------------------------ 9.4

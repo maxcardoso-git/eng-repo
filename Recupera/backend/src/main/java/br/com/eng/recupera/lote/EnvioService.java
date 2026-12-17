@@ -66,13 +66,68 @@ public class EnvioService {
     }
 
     /** situacao: numero da situacao. ordens: envio avulso (uma ordem); vazio, a lista inteira. piloto: nulo = ligado. */
-    public record Pedido(Integer situacao, List<String> ordens, Boolean piloto, String texto, String origem) {}
+    public record Pedido(Integer situacao, List<String> ordens, Boolean piloto, String texto, String origem,
+                         String comportamento, Long sugestao, String destino) {
+        public Pedido(Integer situacao, List<String> ordens, Boolean piloto, String texto, String origem) {
+            this(situacao, ordens, piloto, texto, origem, null, null, null);
+        }
+    }
+
+    /** Situacao que ancora os envios de grupo (comportamento, sugestao da IA aprovada): a antiga 10, hoje a tela de Clusterizacao. */
+    static final int ANCORA_GRUPO = 10;
 
     record Selecao(int n, AnalisePonto p, Map<String, Object> meta, Destino destino, List<String> lista, List<String> enviar,
-                   int fora, boolean avulsa) {}
+                   int fora, boolean avulsa, String comportamento, Long hipotese) {}
+
+    /**
+     * Envio de um grupo que nao e situacao (docs/15, secoes 5.3 e 9.4): as ordens em aberto de um comportamento, com o destino
+     * escolhido por quem envia, ou de uma sugestao da IA ja aprovada, com o destino sugerido. Respeita os filtros da barra.
+     */
+    private Selecao selecionarGrupo(Pedido pedido, AnalisePonto.Contexto c) {
+        var f = br.com.eng.recupera.filtro.FiltroSql.completo(c.filtros(), "o");
+        var prm = f.params();
+        String cond;
+        Map<String, Object> meta = new LinkedHashMap<>();
+        Destino d;
+        if (pedido.comportamento() != null) {
+            var nome = jdbc.queryForList("select nome from comportamento where codigo = :c", Map.of("c", pedido.comportamento()), String.class);
+            if (nome.isEmpty()) throw new RecusaCarga(HttpStatus.NOT_FOUND, "Comportamento não encontrado.");
+            d = Destino.de(pedido.destino() == null ? "TORRE" : pedido.destino()).orElseThrow(() -> new IllegalArgumentException("Destino desconhecido."));
+            cond = "o.comportamento = :g_comp";
+            prm.addValue("g_comp", pedido.comportamento());
+            meta.put("nome", "Comportamento \"" + nome.get(0) + "\", ordens em aberto");
+            meta.put("frente", 2);
+            meta.put("acao", "Ação em piloto para as ordens em aberto do comportamento");
+        } else {
+            var h = jdbc.queryForList("select * from hipotese_gatilho where id = :id and situacao = 'APROVADA'", Map.of("id", pedido.sugestao()));
+            if (h.isEmpty()) throw new RecusaCarga(HttpStatus.CONFLICT, "Só a sugestão aprovada como gatilho pode ser enviada.");
+            var x = h.get(0);
+            String ea = br.com.eng.recupera.agente.IaService.expressao((String) x.get("campo_a"));
+            String eb = br.com.eng.recupera.agente.IaService.expressao((String) x.get("campo_b"));
+            if (ea == null || eb == null) throw new IllegalStateException("Campo da sugestão desconhecido.");
+            String dd = pedido.destino() != null ? pedido.destino() : (String) x.get("destino");
+            d = Destino.de(dd == null ? "TORRE" : dd).orElseThrow(() -> new IllegalArgumentException("Destino desconhecido."));
+            cond = ea + " = :g_va and " + eb + " = :g_vb";
+            prm.addValue("g_va", x.get("valor_a")).addValue("g_vb", x.get("valor_b"));
+            meta.put("nome", x.get("frase") + " (gatilho sugerido pela IA)");
+            meta.put("frente", x.get("frente"));
+            meta.put("acao", x.get("acao"));
+        }
+        meta.put("numero", ANCORA_GRUPO);
+        meta.put("destino", d.name());
+        meta.put("medida", "Coleta depois do envio");
+        var lista = jdbc.queryForList("select o.ordem_id_bi from ordem o left join parceiro pf on pf.id = o.parceiro_final_id where not o.coletado and "
+                + cond + " and " + f.where() + " order by 1", prm, String.class);
+        if (lista.isEmpty()) throw new RecusaCarga(HttpStatus.CONFLICT, "Não há ordens em aberto neste grupo com os filtros atuais.");
+        if (lista.size() > MAX_ORDENS) throw new IllegalArgumentException("Lista acima de " + MAX_ORDENS + " ordens. Use filtros para dividir.");
+        var aberta = emAcaoAberta(ANCORA_GRUPO, pedido.comportamento(), pedido.sugestao(), lista);
+        var enviar = lista.stream().filter(o -> !aberta.contains(o)).toList();
+        return new Selecao(ANCORA_GRUPO, null, meta, d, lista, enviar, aberta.size(), false, pedido.comportamento(), pedido.sugestao());
+    }
 
     Selecao selecionar(Pedido pedido, AnalisePonto.Contexto c) {
         if (c.corte() == null) throw new RecusaCarga(HttpStatus.CONFLICT, "Nenhuma base carregada.");
+        if (pedido.comportamento() != null || pedido.sugestao() != null) return selecionarGrupo(pedido, c);
         if (pedido.situacao() == null) throw new IllegalArgumentException("Informe a situação.");
         int n = pedido.situacao();
         var meta = repo.ponto(n);
@@ -95,16 +150,18 @@ public class EnvioService {
         } else lista = pontos.ordensDaLista(p, c);
         if (lista.isEmpty()) throw new RecusaCarga(HttpStatus.CONFLICT, "A lista está vazia com os filtros atuais.");
         if (lista.size() > MAX_ORDENS) throw new IllegalArgumentException("Lista acima de " + MAX_ORDENS + " ordens. Use filtros para dividir.");
-        var aberta = emAcaoAberta(n, lista);
+        var aberta = emAcaoAberta(n, null, null, lista);
         var enviar = lista.stream().filter(o -> !aberta.contains(o)).toList();
-        return new Selecao(n, p, meta, d, lista, enviar, aberta.size(), avulsa);
+        return new Selecao(n, p, meta, d, lista, enviar, aberta.size(), avulsa, null, null);
     }
 
-    private Set<String> emAcaoAberta(int n, List<String> ordens) {
+    private Set<String> emAcaoAberta(int n, String comportamento, Long hipotese, List<String> ordens) {
         return new HashSet<>(jdbc.queryForList("""
             select distinct ao.ordem from acao_lote l join acao_lote_ordem ao on ao.acao_lote_id = l.id
-            where l.ponto_numero = :n and l.encerrada_em is null and ao.ordem = any(string_to_array(:ordens, ','))""",
-                new MapSqlParameterSource("n", n).addValue("ordens", String.join(",", ordens)), String.class));
+            where l.ponto_numero = :n and l.encerrada_em is null and coalesce(l.comportamento, '') = :comp
+              and coalesce(l.hipotese_id, 0) = :hip and ao.ordem = any(string_to_array(:ordens, ','))""",
+                new MapSqlParameterSource("n", n).addValue("ordens", String.join(",", ordens))
+                        .addValue("comp", comportamento == null ? "" : comportamento).addValue("hip", hipotese == null ? 0L : hipotese), String.class));
     }
 
     private static boolean piloto(Selecao s, Pedido pedido) {
@@ -152,7 +209,7 @@ public class EnvioService {
             t.append("Lote de ").append(ordens(recebem)).append(": ").append(nome).append('.');
             if (piloto) t.append(" As ").append(recebem).append(" foram sorteadas entre as ").append(s.enviar().size())
                     .append(" da lista; as outras ").append(controle).append(" ficam como grupo de controle, sem ação, para comparação.");
-            try {
+            if (s.p() != null) try {
                 var cartao = s.p().cartao(c, s.lista().size());
                 if (cartao.nota() != null) t.append(" Na situação (").append(ordens(s.lista().size())).append("): ")
                         .append(minuscula(cartao.nota()));
@@ -165,7 +222,8 @@ public class EnvioService {
             case AURA -> null;
         };
         if (bloco != null && !bloco.isBlank()) t.append("\n\n").append(bloco);
-        t.append("\n\nPedido: ").append(PEDIDO.getOrDefault(s.n(), minuscula((String) s.meta().get("acao")) + "."));
+        t.append("\n\nPedido: ").append(s.p() == null ? minuscula((String) s.meta().get("acao")) + "."
+                : PEDIDO.getOrDefault(s.n(), minuscula((String) s.meta().get("acao")) + "."));
         t.append("\n\nOrigem: ").append(switch (s.destino()) {
             case AURA -> "base por ordem e mailing da Aura";
             case GESTAO_PARCEIROS -> "base por ordem e cerca eletrônica";
@@ -241,7 +299,7 @@ public class EnvioService {
         boolean piloto = piloto(s, pedido);
         String texto = pedido.texto() == null ? "" : pedido.texto().strip();
         if (texto.length() > 20_000) throw new IllegalArgumentException("O texto passa de 20 mil caracteres.");
-        String origem = s.avulsa() ? "ORDEM" : "GATILHO".equals(pedido.origem()) ? "GATILHO" : "LISTA";
+        String origem = s.avulsa() ? "ORDEM" : s.hipotese() != null || "GATILHO".equals(pedido.origem()) ? "GATILHO" : "LISTA";
 
         Long semente = null;
         Map<String, String> grupo = new HashMap<>();
@@ -254,15 +312,17 @@ public class EnvioService {
             for (int i = 0; i < sorteio.size(); i++) grupo.put(sorteio.get(i), i < acao ? "ACAO" : "CONTROLE");
         }
         Map<String, Object> parametros = new LinkedHashMap<>();
-        for (var pr : repo.parametros(s.n())) parametros.put((String) pr.get("chave"), pr.get("valor") != null ? pr.get("valor") : pr.get("valorTexto"));
+        if (s.p() != null) for (var pr : repo.parametros(s.n())) parametros.put((String) pr.get("chave"), pr.get("valor") != null ? pr.get("valor") : pr.get("valorTexto"));
 
         var kh = new GeneratedKeyHolder();
         jdbc.update("""
             insert into acao_lote (frente, acao, filtros, qtd_ordens, usuario, ponto_numero, simulado, texto, semente, piloto,
-                                   parametros, data_corte, origem, fora_acao_aberta)
+                                   parametros, data_corte, origem, fora_acao_aberta, rotulo, comportamento, hipotese_id)
             values (:frente, :acao, :filtros, :qtd, :usuario, :ponto, true, :texto, :semente, :piloto, cast(:parametros as jsonb),
-                    :corte, :origem, :fora)""",
-                new MapSqlParameterSource().addValue("frente", s.meta().get("frente")).addValue("acao", "PONTO_" + String.format("%02d", s.n()))
+                    :corte, :origem, :fora, :rotulo, :comp, :hip)""",
+                new MapSqlParameterSource().addValue("frente", s.meta().get("frente"))
+                        .addValue("acao", s.comportamento() != null ? "COMPORTAMENTO" : s.hipotese() != null ? "SUGESTAO_IA" : "PONTO_" + String.format("%02d", s.n()))
+                        .addValue("rotulo", s.p() == null ? s.meta().get("nome") : null).addValue("comp", s.comportamento()).addValue("hip", s.hipotese())
                         .addValue("filtros", query == null ? "" : query).addValue("qtd", s.enviar().size()).addValue("usuario", usuario)
                         .addValue("ponto", s.n()).addValue("texto", texto).addValue("semente", semente).addValue("piloto", piloto)
                         .addValue("parametros", escrever(parametros)).addValue("corte", c.corte()).addValue("origem", origem)

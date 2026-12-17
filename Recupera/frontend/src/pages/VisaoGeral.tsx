@@ -130,12 +130,12 @@ function Resumo({ r, query }: { r: ResumoCarga; query: string }) {
     <section className="vg-resumo" aria-label="Resumo da carga">
       <div className="vg-resumo-sobre">
         <b>Resumo da carga</b>
-        <span>calculado a partir das cargas · compara com a carga de {fmtDia(r.anterior)}{r.baseInteira ? ' · base inteira, sem os filtros' : ''}</span>
+        <span>{r.origem && r.origem !== 'regra' ? `escrito pelo ${r.origem} sobre os números calculados` : 'calculado a partir das cargas'} · compara com a carga de {fmtDia(r.anterior)}{r.baseInteira ? ' · base inteira, sem os filtros' : ''}</span>
       </div>
       <ul>
         {r.linhas.map((l, i) => (
           <li key={i}>
-            <Link to={`/ordens?${comRecorte(r.baseInteira ? '' : query, l.destino)}`}>
+            <Link to={l.link ?? `/ordens?${comRecorte(r.baseInteira ? '' : query, l.destino)}`}>
               <span><ComNegrito texto={l.texto} /></span><i aria-hidden="true">→</i>
             </Link>
           </li>

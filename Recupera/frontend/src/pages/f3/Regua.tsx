@@ -114,9 +114,9 @@ export function ReguaF3() {
   return (
     <>
       <BarraFiltros chaves={CHAVES_F3} opcoes={opcoes}
-                    dica="Os filtros valem para as ordens abertas. A referência de cada perfil vem da base inteira, para a mesma ordem ter a mesma referência com qualquer filtro." />
+                    dica="Os filtros valem para as ordens abertas. A referência de cada comportamento vem da base inteira, para a mesma ordem ter a mesma referência com qualquer filtro." />
       <Cabecalho sobre="Frente 3 · Régua reversa · Ponto 12" titulo="Quem parou de ser tentado cedo"
-                 texto={d ? `Ordens abertas com ${d.x} a ${d.janela} meses, ainda na janela regular, contra o que ordens parecidas receberam nela. Não existe regra única de três tentativas: a referência é a mediana do perfil.`
+                 texto={d ? `Ordens abertas com ${d.x} a ${d.janela} meses, ainda na janela regular, contra o que ordens parecidas receberam nela. Não existe regra única de três tentativas: a referência é a mediana do comportamento.`
                    : 'Ordens abertas ainda na janela regular, contra o que ordens parecidas receberam nela.'}>
         {d?.lista != null && <div className="cab-numero"><b>{fmtInt(d.lista)}</b><span>{d.lista === 1 ? 'ordem' : 'ordens'} com menos tentativas que a referência</span></div>}
         <Link className="btn" to={`/ponto/12/lista${q}`}>Ver lista{d?.lista != null ? ` (${fmtInt(d.lista)})` : ''}</Link>
@@ -136,7 +136,7 @@ export function ReguaF3() {
               <Link className="kpi kpi-link kpi-alerta" to={listaDe(consulta, 12)}>
                 <span className="kpi-l">Na lista</span>
                 <span className="kpi-v">{fmtInt(d.lista)}</span>
-                <span className="kpi-s">abaixo da referência do perfil. Ver lista</span>
+                <span className="kpi-s">abaixo da referência do comportamento. Ver lista</span>
               </Link>
               <Link className="kpi kpi-link" to={listaDe(consulta, 12, 'ULTIMO_MES')}>
                 <span className="kpi-l">No último mês da janela</span>
@@ -159,8 +159,8 @@ export function ReguaF3() {
           <section className="secao">
             <div className="secao-cab">
               <div>
-                <h2>Tentativas feitas contra a referência do perfil</h2>
-                <p className="sub">Uma régua por perfil (situação do cliente, agendamento, domicílio e região). O número em cada casa é quantas
+                <h2>Tentativas feitas contra a referência do comportamento</h2>
+                <p className="sub">Uma régua por comportamento do cliente. O número em cada casa é quantas
                   ordens abertas têm aquelas tentativas; o traço rosa é a mediana de quem passou pela janela regular sem coleta. As casas antes
                   dele estão na lista.</p>
               </div>
@@ -168,7 +168,7 @@ export function ReguaF3() {
             <div className="rg-legenda" aria-hidden="true">
               <span><i className="rg-leg-abaixo" />Abaixo da referência, na lista</span>
               <span><i className="rg-leg-ref" />Ordens de referência, distribuição</span>
-              <span><i className="rg-leg-marca" />Referência do perfil (mediana)</span>
+              <span><i className="rg-leg-marca" />Referência do comportamento (mediana)</span>
             </div>
             <div className="rg-cab" aria-hidden="true">
               <span>Perfil</span>
@@ -213,7 +213,7 @@ export function ReguaF3() {
           <section className="secao g2">
             {(d.faltas ?? []).map(f => (
               <Aguardando key={f} titulo={f} pergunta="não está na base recebida"
-                          texto="Com a regra de cada fluxo, a referência deixa de ser a mediana do perfil e passa a ser o número de tentativas previsto." />
+                          texto="Com a regra de cada fluxo, a referência deixa de ser a mediana do comportamento e passa a ser o número de tentativas previsto." />
             ))}
           </section>
         </>

@@ -90,6 +90,8 @@ export function Ordem() {
               <div><dt>Contatos da Aura</dt><dd>{l.contatos}</dd></div>
               <div><dt>Visitas</dt><dd>{l.visitas}</dd></div>
               <div><dt>Parceiros</dt><dd>{l.parceiros}</dd></div>
+              {l.troca && <div><dt>Parceiro com mais coleta na região</dt>
+                <dd>{l.troca.texto}<span className="nota" style={{ display: 'block' }}>{l.troca.aviso} {l.troca.semClassificacao}</span></dd></div>}
               <div><dt>Visitas fora do raio</dt><dd>{l.foraDoRaio}</dd></div>
               <div><dt>E-mail disponível</dt><dd>{l.email}</dd></div>
             </dl>

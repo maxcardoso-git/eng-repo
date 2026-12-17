@@ -25,7 +25,7 @@ const TEXTO_FALTA_P8: Record<string, string> = {
 }
 
 /** Abas da tela: o scorecard (ponto 9) e a realocacao (ponto 8). A aba vive na URL (?aba=realocacao), os filtros seguem. */
-function Abas({ aba }: { aba: 'scorecard' | 'realocacao' }) {
+function Abas({ aba }: { aba: 'scorecard' | 'realocacao' | 'troca' }) {
   const [sp, setSp] = useSearchParams()
   const ir = (a: string) => {
     const n = new URLSearchParams(sp)
@@ -36,10 +36,13 @@ function Abas({ aba }: { aba: 'scorecard' | 'realocacao' }) {
   return (
     <div className="abas abas-dp abas-tela" role="tablist" aria-label="Análises de parceiros">
       <button role="tab" aria-selected={aba === 'scorecard'} className={aba === 'scorecard' ? 'active' : ''} onClick={() => ir('scorecard')}>
-        Fora do padrão (ponto 09)
+        Fora do padrão
       </button>
       <button role="tab" aria-selected={aba === 'realocacao'} className={aba === 'realocacao' ? 'active' : ''} onClick={() => ir('realocacao')}>
-        Realocação (ponto 08)
+        Realocação
+      </button>
+      <button role="tab" aria-selected={aba === 'troca'} className={aba === 'troca' ? 'active' : ''} onClick={() => ir('troca')}>
+        Troca de parceiro
       </button>
     </div>
   )
@@ -47,7 +50,44 @@ function Abas({ aba }: { aba: 'scorecard' | 'realocacao' }) {
 
 export function ParceirosF2() {
   const [sp] = useSearchParams()
-  return sp.get('aba') === 'realocacao' ? <RealocacaoF2 /> : <ScorecardF2 />
+  return sp.get('aba') === 'realocacao' ? <RealocacaoF2 /> : sp.get('aba') === 'troca' ? <TrocaF2 /> : <ScorecardF2 />
+}
+
+type LinhaTroca = { parceiro: string; visitas: number; taxa: number; fora: number; semCoordenadas: number; isc: number; comAmostra: boolean }
+type QuadroTroca = { regioes: { regiao: string; parceiros: LinhaTroca[] }[]; minimo: number; texto: string; aviso: string; regra: string
+  campos: string[]; fonte: string }
+
+/** Sugestao de parceiro na troca (docs/15, secao 5.11): por regiao, a coleta por visita de cada parceiro, pela cerca. */
+function TrocaF2() {
+  const { dados: d, erro } = useDados<QuadroTroca>(() => api.trocaParceiro(), 'troca')
+  return (
+    <>
+      <Abas aba="troca" />
+      {erro && <Erro mensagem={erro} />}
+      {!d && !erro && <Carregando linhas={4} rotulo="Calculando a coleta por visita" />}
+      {d && <section className="secao">
+        <h2>Coleta por visita, por região e parceiro</h2>
+        <p className="nota">{d.aviso}</p>
+        {d.regioes.map(r => (
+          <div key={r.regiao} style={{ marginTop: 18 }}>
+            <h3>{r.regiao}</h3>
+            <table className="t">
+              <thead><tr><th>Parceiro</th><th className="n">Coleta por visita</th><th className="n">Visitas</th><th className="n">Fora do raio</th>
+                <th className="n">Sem coordenadas</th><th className="n">Insucesso seguido de coleta</th></tr></thead>
+              <tbody>{r.parceiros.map(p => (
+                <tr key={p.parceiro} className={p.comAmostra ? '' : 'apagado'}>
+                  <td>{p.parceiro}{!p.comAmostra && <span className="nota-cel">abaixo da amostra mínima</span>}</td>
+                  <td className="n">{fmtPct(p.taxa)}</td><td className="n">{fmtInt(p.visitas)}</td><td className="n">{fmtInt(p.fora)}</td>
+                  <td className="n">{fmtInt(p.semCoordenadas)}</td><td className="n">{fmtInt(p.isc)}</td>
+                </tr>))}</tbody>
+            </table>
+          </div>
+        ))}
+        <p className="nota" style={{ marginTop: 14 }}>{d.texto}</p>
+        <Origem campos={d.campos} regra={d.regra} fonte={d.fonte} />
+      </section>}
+    </>
+  )
 }
 
 /**

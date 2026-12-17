@@ -12,9 +12,16 @@ const ordens = (n: number) => (n === 1 ? '1 ordem' : `${fmtInt(n)} ordens`)
  * onde, como piloto, como se mede e o texto que acompanha. Confirmar grava a acao e cria a tarefa no destino simulado.
  * Nada sai do portal (CLAUDE.md, regra 2).
  */
-export function ConfirmarEnvio({ situacao, query, ordem, origem, aoFechar }:
-  { situacao: MetaPonto; query: string; ordem?: string; origem?: 'LISTA' | 'ORDEM' | 'GATILHO'; aoFechar: () => void }) {
+const DESTINOS: [string, string][] = [['AURA', 'Aura'], ['TORRE', 'Torre'], ['SAP', 'SAP'], ['MOTOR', 'Motor de alocação'],
+  ['GESTAO_PARCEIROS', 'Gestão de parceiros']]
+
+/** grupo: envio que nao e situacao. comportamento: as ordens em aberto do comportamento, com o destino escolhido aqui
+ *  (docs/15, secao 5.3); sugestao: gatilho sugerido pela IA ja aprovado, com o destino sugerido (secao 9.4). */
+export function ConfirmarEnvio({ situacao, query, ordem, origem, grupo, aoFechar }:
+  { situacao: MetaPonto; query: string; ordem?: string; origem?: 'LISTA' | 'ORDEM' | 'GATILHO'
+    grupo?: { comportamento?: string; sugestao?: number }; aoFechar: () => void }) {
   const [piloto, setPiloto] = useState(true)
+  const [destino, setDestino] = useState<string | undefined>(grupo?.comportamento ? 'TORRE' : undefined)
   const [previa, setPrevia] = useState<PreviaEnvio | null>(null)
   const [texto, setTexto] = useState('')
   const [editado, setEditado] = useState(false)
@@ -22,7 +29,8 @@ export function ConfirmarEnvio({ situacao, query, ordem, origem, aoFechar }:
   const [enviando, setEnviando] = useState(false)
   const [preparando, setPreparando] = useState(false)
   const [resultado, setResultado] = useState<ResultadoEnvio | null>(null)
-  const pedido = { situacao: situacao.numero, ordens: ordem ? [ordem] : undefined, piloto, origem: ordem ? 'ORDEM' as const : origem ?? 'LISTA' }
+  const pedido = { situacao: situacao.numero, ordens: ordem ? [ordem] : undefined, piloto, origem: ordem ? 'ORDEM' as const : origem ?? 'LISTA',
+    comportamento: grupo?.comportamento, sugestao: grupo?.sugestao, destino }
 
   useEffect(() => {
     let vivo = true
@@ -31,7 +39,7 @@ export function ConfirmarEnvio({ situacao, query, ordem, origem, aoFechar }:
       .then(p => { if (!vivo) return; setPrevia(p); if (!editado) setTexto(p.texto) })
       .catch(e => { if (vivo) setErro(msg(e)) })
     return () => { vivo = false }
-  }, [piloto, situacao.numero, query, ordem])
+  }, [piloto, situacao.numero, query, ordem, destino])
 
   async function comAgente() {
     setPreparando(true); setErro(null)
@@ -64,7 +72,7 @@ export function ConfirmarEnvio({ situacao, query, ordem, origem, aoFechar }:
 
   const p = previa
   return (
-    <Janela titulo={`Confirmar envio à ${situacao.destinoRotulo ?? p?.destinoRotulo ?? ''}`}
+    <Janela titulo={`Confirmar envio à ${p?.destinoRotulo ?? situacao.destinoRotulo ?? ''}`}
             sub={`${situacao.nome} · envio simulado, nada é gravado em sistema da Vivo`} larga aoFechar={aoFechar}
             pe={<>
               <button className="btn" onClick={confirmar} disabled={!p || enviando || p.enviar === 0}>{enviando ? 'Enviando…' : 'Confirmar envio (simulado)'}</button>
@@ -83,7 +91,11 @@ export function ConfirmarEnvio({ situacao, query, ordem, origem, aoFechar }:
         </div>
         <div>
           <span className="ce-rot">Para onde</span>
-          <b>{p?.destinoRotulo ?? situacao.destinoRotulo}</b>
+          {grupo?.comportamento
+            ? <select value={destino} onChange={e => setDestino(e.target.value)} aria-label="Destino">
+                {DESTINOS.map(([c, r]) => <option key={c} value={c}>{r}</option>)}
+              </select>
+            : <b>{p?.destinoRotulo ?? situacao.destinoRotulo}</b>}
           <p>A tarefa aparece em Destinos (simulado), aba {p?.destinoRotulo ?? situacao.destinoRotulo}.</p>
         </div>
         <div>

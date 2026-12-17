@@ -157,8 +157,31 @@ public class Ponto08 implements AnalisePonto {
         return List.of(q.criar(), p.criar());
     }
 
+    /**
+     * Sugestao de parceiro na troca (docs/15, secao 5.11): os dois parceiros com mais coleta por visita em cada cluster, pela
+     * cerca eletronica, com a amostra minima e sem especializado. A lista mostra o primeiro que nao e o parceiro atual.
+     */
+    static final String TROCA = """
+        select cluster,
+               max(nome) filter (where rk = 1) n1, max(parceiro_id) filter (where rk = 1) id1, max(taxa) filter (where rk = 1) t1,
+               max(n) filter (where rk = 1) v1,
+               max(nome) filter (where rk = 2) n2, max(parceiro_id) filter (where rk = 2) id2, max(taxa) filter (where rk = 2) t2,
+               max(n) filter (where rk = 2) v2
+        from (select x.*, row_number() over (partition by cluster order by taxa desc, n desc) rk
+              from (select o.cluster, t.parceiro_id, max(p.nome_normalizado) nome, count(*) n,
+                           round(100.0 * count(*) filter (where not coalesce(t.insucesso, false)) / count(*), 1) taxa
+                    from ocorrencia_toolbox t join ordem o on o.id = t.ordem_id join parceiro p on p.id = t.parceiro_id
+                    where coalesce(t.motivo_normalizado, '') <> 'ENTREGUE_CD' and coalesce(p.tipo, '') <> 'ESPECIALIZADO'
+                      and o.cluster is not null
+                    group by 1, 2 having count(*) >= (select param_num('AMOSTRA_MINIMA'))) x) r
+        where rk <= 2 group by cluster""";
+
     static final String JOIN = "join (" + VISITAS + ") g8 on g8.ordem_id = o.id join (" + TAXAS
-            + ") t8 on t8.cluster = o.cluster and t8.parceiro_id = g8.parceiro_id left join parceiro p8 on p8.id = g8.parceiro_id";
+            + ") t8 on t8.cluster = o.cluster and t8.parceiro_id = g8.parceiro_id left join parceiro p8 on p8.id = g8.parceiro_id"
+            + " left join (" + TROCA + ") s8 on s8.cluster = o.cluster";
+
+    @Override
+    public List<Coluna> colunas() { return List.of(new Coluna("p8_sugerido", "Parceiro com mais coleta na região", "texto")); }
 
     @Override
     public ListaSql lista(Contexto c) {
@@ -167,7 +190,9 @@ public class Ponto08 implements AnalisePonto {
         f.params().addValue("p_janela", pontos.parametro("JANELA_REGULAR_MESES", 6));
         return new ListaSql(JOIN, f.where(), f.params(), "o.potencial desc nulls last, g8.visitas desc, o.data_desconexao desc",
                 "g8.visitas p8_visitas, p8.nome_normalizado p8_parceiro, round(100.0 * t8.s / t8.n, 1) p8_taxa,"
-                        + " round(cast(100 * t8.mediana as numeric), 1) p8_mediana");
+                        + " round(cast(100 * t8.mediana as numeric), 1) p8_mediana,"
+                        + " case when s8.id1 is distinct from g8.parceiro_id then s8.n1 || ': ' || replace(s8.t1::text, '.', ',') || '% em ' || s8.v1 || ' visitas'"
+                        + " when s8.n2 is not null then s8.n2 || ': ' || replace(s8.t2::text, '.', ',') || '% em ' || s8.v2 || ' visitas' end p8_sugerido");
     }
 
     @Override

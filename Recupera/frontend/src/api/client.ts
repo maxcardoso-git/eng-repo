@@ -294,7 +294,8 @@ export type ItemTempo = { quando: string | null; data: string | null; hora: stri
 export type AcaoSugerida = MetaPonto & { slug: string; acao: string | null; porque: string }
 export type AcaoRegistrada = { id: number; criada_em: string; piloto: boolean; grupo: 'ACAO' | 'CONTROLE' | null; situacao: string | null
   integracao: number | null; sistema: string | null; envio: string | null; protocolo: string | null; complemento: string | null; baixa_em: string | null }
-export type PedidoEnvio = { situacao: number; ordens?: string[]; piloto?: boolean; texto?: string; origem?: 'LISTA' | 'ORDEM' | 'GATILHO' }
+export type PedidoEnvio = { situacao: number; ordens?: string[]; piloto?: boolean; texto?: string; origem?: 'LISTA' | 'ORDEM' | 'GATILHO'
+  comportamento?: string; sugestao?: number; destino?: string }
 export type PreviaEnvio = { situacao: MetaPonto; destino: string; destinoRotulo: string; quantidade: number; fora: number; enviar: number
   avulsa: boolean; podePiloto: boolean; piloto: boolean; recebem: number; controle: number; acompanha: string; medida: string
   medidaSituacao: string | null; texto: string; textoOrigem: string; aviso: string; rotulo: string }
@@ -328,6 +329,7 @@ export type OrdemDetalhe = Rodape & {
   linha: ItemTempo[]
   leitura: {
     comportamento: string | null; comportamentoCodigo: string | null
+    troca?: { texto: string; aviso: string; semClassificacao: string }
     potencial: { valor: number | null; fonte: string | null; tentativa: string | null; base: number | null; coletadas: number | null
       texto: string | null; conta?: string }
     contatos: string; visitas: string; parceiros: string; foraDoRaio: string; email: 'Sim' | 'Não'; texto: string | null; campos: string[]
@@ -346,7 +348,7 @@ export type LinhaQuadro = { valor: string | null; rotulo: string; sub: string | 
 export type QuadroVisao = { codigo: string; titulo: string; coluna: string; campo: string; soAbertas: boolean; linhas: LinhaQuadro[] }
 export type Situacao = { numero: number; slug: string; nome: string; frente: 1 | 2 | 3; acao: string | null; destino: string | null
   aguarda: string | null; contaOrdens: boolean; ordens: number | null; valor?: number; unidade?: string }
-export type ResumoCarga = { ultima: string; anterior: string; linhas: { texto: string; destino: Record<string, string> }[]
+export type ResumoCarga = { ultima: string; anterior: string; origem?: string; linhas: { texto: string; destino: Record<string, string>; link?: string }[]
   baseInteira: boolean; regra: string }
 export type VisaoGeral = {
   vazia: boolean; dataCorte: string | null; tipo: string | null; filtros: Record<string, string[]>
@@ -361,7 +363,7 @@ export type ItemNumero = { chave: string; rotulo: string; valor: number; extra: 
 export type GrupoBaixa = { codigo: string; nome: string; regra: string; ordens: number; faltas: { item: string; rotulo: string; ordens: number }[] }
 export type Tema = Rodape & { frente: 1 | 2 | 3; titulo: string; gatilhos: Situacao[]
   etapas?: EtapaTema[]; contatoAntes?: CasaContato[]; contatoAntesTexto?: string; enriquecimento?: string[]
-  comportamentos?: ComportamentoLinha[]
+  comportamentos?: ComportamentoLinha[]; aprovadas?: { id: number; nome: string; acao: string; destino: string | null; abertas: number }[]
   fases?: { faixa: string; nome: string; abertas: number; mudam: number | null }[]; baixa?: number; checklist?: ItemNumero[]; grupos?: GrupoBaixa[]; textos?: string[] }
 export type ComportamentoDetalhe = { codigo: string; nome: string; abertas: number; conclusao: string | null; aviso: string; campos: string[]
   passos: { passo: string; nome: string; ordens: number; coletadas: number | null; visitasPorColeta: number | null; contatosPorColeta: number | null }[]
@@ -530,6 +532,7 @@ export const api = {
   painelF2: (query: string) => get<PainelF2>(`/api/f2/painel?${query}`),
   perfil: (codigo: string, query: string) => get<PerfilDetalhe>(`/api/f2/perfis/${encodeURIComponent(codigo)}?${query}`),
   parceiros: (query: string) => get<Parceiros>(`/api/f2/parceiros?${query}`),
+  trocaParceiro: <T,>() => get<T>(`/api/parceiros/troca`),
   painelF3: (query: string) => get<PainelF3>(`/api/f3/painel?${query}`),
   regua: (query: string) => get<Regua>(`/api/f3/regua?${query}`),
   curva: (query: string) => get<Curva>(`/api/f3/curva?${query}`),

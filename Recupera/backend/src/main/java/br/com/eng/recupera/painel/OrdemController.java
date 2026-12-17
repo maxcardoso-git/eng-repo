@@ -40,8 +40,11 @@ public class OrdemController {
     private final PontoService pontos;
     private final PontoRepository repo;
     private final Ponto15 p15;
+    private final TrocaParceiro troca;
 
-    public OrdemController(NamedParameterJdbcTemplate jdbc, BaseService base, PontoService pontos, PontoRepository repo, Ponto15 p15) {
+    public OrdemController(NamedParameterJdbcTemplate jdbc, BaseService base, PontoService pontos, PontoRepository repo, Ponto15 p15,
+                           TrocaParceiro troca) {
+        this.troca = troca;
         this.jdbc = jdbc; this.base = base; this.pontos = pontos; this.repo = repo; this.p15 = p15;
     }
 
@@ -113,6 +116,16 @@ public class OrdemController {
         r.put("leitura", leitura(o, oid));
         var situacoes = pontos.pontosDaOrdem(oid, semFiltro);
         r.put("acoes", sugeridas(situacoes));
+        // sugestao de parceiro na troca (docs/15, secao 5.11): so para a ordem no gatilho "Mesmo parceiro sem sucesso"
+        if (situacoes.stream().anyMatch(s -> ((Number) s.get("numero")).intValue() == 8)) {
+            var sug = troca.sugestao((String) o.get("cluster"), (String) o.get("parceiro_final"));
+            if (sug != null) {
+                sug.put("aviso", TrocaParceiro.TEXTO);
+                sug.put("semClassificacao", TrocaParceiro.SEM_CLASSIFICACAO);
+                @SuppressWarnings("unchecked") var l = (Map<String, Object>) r.get("leitura");
+                l.put("troca", sug);
+            }
+        }
         r.put("registradas", registradas(id));
 
         // historico para o encerramento (ponto 15)

@@ -61,7 +61,7 @@ function Principal({ frente }: { frente: 1 | 2 | 3 }) {
         {frente === 1 && <Auditoria d={d} lista={lista} />}
         {frente === 2 && <Clusterizacao d={d} lista={lista} />}
         {frente === 3 && <Funeral d={d} lista={lista} query={query} />}
-        <Gatilhos gatilhos={d.gatilhos} query={query} />
+        <Gatilhos gatilhos={d.gatilhos} aprovadas={d.aprovadas ?? []} query={query} />
         <SugestoesIa frente={frente} query={query} />
         {d.enriquecimento && <section className="secao"><h2>Sugestão de enriquecimento</h2>
           <ul className="tema-enriq">{d.enriquecimento.map(e => <li key={e}>{e}</li>)}</ul></section>}
@@ -149,6 +149,7 @@ function Depois({ codigo, lista }: { codigo: string; lista: (r: Record<string, s
   const { query } = useFiltros()
   const nav = useNavigate()
   const { dados: c, erro } = useDados<ComportamentoDetalhe>(() => api.comportamento(codigo, query), `${codigo}|${query}`)
+  const [piloto, setPiloto] = useState(false)
   if (erro) return <Erro mensagem={erro} />
   if (!c) return <Carregando linhas={3} rotulo="Lendo o comportamento" />
   return (
@@ -173,9 +174,12 @@ function Depois({ codigo, lista }: { codigo: string; lista: (r: Record<string, s
           {c.potencial.map(p => <div key={p.tentativa}><dt>Potencial na {p.tentativa}ª visita</dt><dd>{pct(p.coletaram)} de {fmtInt(p.chegaram)} que chegaram nela</dd></div>)}
         </dl>
         <div className="ar-botoes">
-          <button className="btn btn-claro-p" onClick={() => lista({ quadro: 'comportamento', linha: codigo, aberto: '1' })}>Abrir as {fmtInt(c.abertas)} ordens em aberto</button>
+          {c.abertas > 0 && <button className="btn btn-claro-p" onClick={() => setPiloto(true)}>Enviar em piloto</button>}
+          <button className="btn btn-o btn-claro" onClick={() => lista({ quadro: 'comportamento', linha: codigo, aberto: '1' })}>Abrir as {fmtInt(c.abertas)} ordens em aberto</button>
           <button className="btn btn-o btn-claro" onClick={() => nav('/f2/agente', { state: { pergunta: `O que funcionou depois para "${c.nome}"?` } })}>Perguntar ao agente</button>
         </div>
+        {piloto && <ConfirmarEnvio situacao={{ numero: 10, nome: `Comportamento "${c.nome}", ordens em aberto`, destinoRotulo: null } as MetaPonto}
+                                   query={query} grupo={{ comportamento: codigo }} aoFechar={() => setPiloto(false)} />}
       </div>
     </div>
   )
@@ -230,8 +234,11 @@ function Funeral({ d, lista, query }: { d: Dados; lista: (r: Record<string, stri
   )
 }
 
-function Gatilhos({ gatilhos, query }: { gatilhos: Situacao[]; query: string }) {
+type Aprovada = { id: number; nome: string; acao: string; destino: string | null; abertas: number }
+
+function Gatilhos({ gatilhos, aprovadas, query }: { gatilhos: Situacao[]; aprovadas: Aprovada[]; query: string }) {
   const [enviar, setEnviar] = useState<Situacao | null>(null)
+  const [enviarIa, setEnviarIa] = useState<Aprovada | null>(null)
   const q = query ? `?${query}` : ''
   return (
     <section className="secao">
@@ -251,10 +258,21 @@ function Gatilhos({ gatilhos, query }: { gatilhos: Situacao[]; query: string }) 
                 <button className="btn btn-o btn-p" onClick={() => setEnviar(s)}>Enviar à {s.destino}</button>}</td>
             </tr>
           ))}
+          {aprovadas.map(a => (
+            <tr key={`ia-${a.id}`}>
+              <td>{a.nome} <span className="etiqueta">sugerido pela IA</span></td>
+              <td className="n"><Link className="lnk" to={`/ordens?${comRecorte(query, { quadro: 'sugestao', linha: String(a.id), aberto: '1' })}`}>{fmtInt(a.abertas)}</Link></td>
+              <td>{a.acao}</td>
+              <td>{a.destino}</td>
+              <td>{a.abertas > 0 && <button className="btn btn-o btn-p" onClick={() => setEnviarIa(a)}>Enviar à {a.destino}</button>}</td>
+            </tr>
+          ))}
         </tbody>
       </table>
       {enviar && <ConfirmarEnvio situacao={{ numero: enviar.numero, nome: enviar.nome, destinoRotulo: enviar.destino } as MetaPonto}
                                  query={query} origem="GATILHO" aoFechar={() => setEnviar(null)} />}
+      {enviarIa && <ConfirmarEnvio situacao={{ numero: 10, nome: enviarIa.nome, destinoRotulo: enviarIa.destino } as MetaPonto}
+                                   query={query} origem="GATILHO" grupo={{ sugestao: enviarIa.id }} aoFechar={() => setEnviarIa(null)} />}
     </section>
   )
 }

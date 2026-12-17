@@ -53,8 +53,34 @@ public class TemaController {
             case 2 -> m.put("comportamentos", comportamentos(f));
             default -> funeral(m, f);
         }
+        m.put("aprovadas", aprovadas(frente, f));
         m.putAll(pontos.rodape(c));
         return m;
+    }
+
+    /** Gatilhos sugeridos pela IA e aprovados por uma pessoa (docs/15, secao 9.4): entram na tabela de gatilhos com a marca. */
+    private List<Map<String, Object>> aprovadas(int frente, FiltroSql f) {
+        var out = new ArrayList<Map<String, Object>>();
+        for (var h : jdbc.queryForList("""
+            select distinct on (campo_a, valor_a, campo_b, valor_b) id, campo_a, valor_a, campo_b, valor_b, frase, acao, destino
+            from hipotese_gatilho where frente = :f and situacao = 'APROVADA'
+            order by campo_a, valor_a, campo_b, valor_b, decidida_em desc""", Map.of("f", frente))) {
+            String ea = br.com.eng.recupera.agente.IaService.expressao((String) h.get("campo_a"));
+            String eb = br.com.eng.recupera.agente.IaService.expressao((String) h.get("campo_b"));
+            if (ea == null || eb == null) continue;
+            var p = f.params().addValue("g_va", h.get("valor_a")).addValue("g_vb", h.get("valor_b"));
+            Long ab = jdbc.queryForObject("select count(*) " + FROM + " where not o.coletado and " + ea + " = :g_va and " + eb + " = :g_vb and "
+                    + f.where(), p, Long.class);
+            Map<String, Object> x = new LinkedHashMap<>();
+            x.put("id", h.get("id"));
+            x.put("nome", h.get("frase"));
+            x.put("acao", h.get("acao"));
+            String d = (String) h.get("destino");
+            x.put("destino", d == null ? null : br.com.eng.recupera.lote.Destino.de(d).map(z -> z.rotulo).orElse(d));
+            x.put("abertas", ab == null ? 0 : ab);
+            out.add(x);
+        }
+        return out;
     }
 
     private static long n(Object o) { return o == null ? 0 : ((Number) o).longValue(); }

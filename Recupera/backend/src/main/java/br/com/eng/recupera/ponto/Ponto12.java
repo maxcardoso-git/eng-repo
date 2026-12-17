@@ -34,7 +34,7 @@ public class Ponto12 implements AnalisePonto {
 
     @Override public int numero() { return 12; }
 
-    @Override public String fonte() { return "ordem, tentativa (perfil_codigo)"; }
+    @Override public String fonte() { return "ordem, tentativa, comportamento"; }
 
     public static final String ULTIMO_MES = "ULTIMO_MES", SEM_TENTATIVA = "SEM_TENTATIVA";
 
@@ -47,8 +47,7 @@ public class Ponto12 implements AnalisePonto {
 
     /** Chave das quatro dimensoes do perfil, barata de calcular em toda linha (o codigo sai uma vez por combinacao). */
     static String chave(String a) {
-        return "coalesce(" + a + ".situacao_cliente, '') || '|' || coalesce(" + a + ".situacao_agendamento, '') || '|' || coalesce("
-                + a + ".tipo_domicilio, '') || '|' || coalesce(" + a + ".regiao, '')";
+        return "coalesce(" + a + ".comportamento, 'OUTRO')";
     }
 
     /**
@@ -59,10 +58,8 @@ public class Ponto12 implements AnalisePonto {
     public static final String REFERENCIA = """
         with par as materialized (select cast(param_num('JANELA_REGULAR_MESES') as int) j, param_num('AMOSTRA_MINIMA') a),
         c as (
-          select x.k, regexp_replace(perfil_codigo(x.sc, x.sa, x.td, x.rg, 'NENHUM'), '-[A-Z]+$', '') pf,
-                 regexp_replace(perfil_nome(x.sc, x.sa, x.td, x.rg, 'NENHUM'), ', sem visita$', '') nome
-          from (select distinct on (k) %1$s k, o.situacao_cliente sc, o.situacao_agendamento sa, o.tipo_domicilio td, o.regiao rg
-                from ordem o order by k) x),
+          select x.k, x.k pf, coalesce(cp.nome, 'Outro comportamento') nome
+          from (select distinct %1$s k from ordem o) x left join comportamento cp on cp.codigo = x.k),
         r as (
           select o.id, c.pf, coalesce(o.qtde_tot_visita, 0) v, o.data_desconexao + make_interval(months => par.j + 1) fim
           from ordem o cross join par join c on c.k = %1$s
@@ -91,8 +88,8 @@ public class Ponto12 implements AnalisePonto {
     @Override
     public String regra(Contexto c) {
         return "Lista: abertas, em visita (canal PAP), com " + x() + " a " + janela() + " meses de idade (dentro da janela regular) e menos"
-                + " tentativas (QTDE_TOT_VISITA) que a mediana do perfil. Perfil da régua: situação do cliente, agendamento, domicílio e"
-                + " região. Referência: ordens do mesmo perfil que passaram pela janela regular sem coleta nela, na base inteira.";
+                + " tentativas (QTDE_TOT_VISITA) que a mediana das ordens parecidas. Ordens parecidas: as do mesmo comportamento"
+                + " do cliente. Referência: ordens do mesmo comportamento que passaram pela janela regular sem coleta nela, na base inteira.";
     }
 
     /** Filtros da URL sobre as abertas da regua: em visita, de REGUA_X_MESES ao fim da janela regular. */
@@ -179,11 +176,11 @@ public class Ponto12 implements AnalisePonto {
             a[0] += l(m, "n");
             a[1] += l(m, "abaixo");
         }
-        var p = Quadro.de("perfis", "Tentativas na janela regular, por perfil")
-                .nota("Referência na base inteira: ordens do perfil que passaram pela janela regular sem coleta nela. Abertas na régua e"
-                        + " abaixo da referência seguem os filtros. Perfil com menos de " + minimo + " ordens de referência usa a mediana geral."
+        var p = Quadro.de("perfis", "Tentativas na janela regular, por comportamento")
+                .nota("Referência na base inteira: ordens do comportamento que passaram pela janela regular sem coleta nela. Abertas na régua e"
+                        + " abaixo da referência seguem os filtros. Comportamento com menos de " + minimo + " ordens de referência usa a mediana geral."
                         + " Destaque: 5 ou mais abertas na régua, metade ou mais abaixo da referência.")
-                .coluna("referencia", "Ordens de referência", "int").coluna("mediana", "Mediana do perfil", "int")
+                .coluna("referencia", "Ordens de referência", "int").coluna("mediana", "Mediana do comportamento", "int")
                 .coluna("ate1", "Com 0 ou 1", "pct").coluna("tres", "Com 3 ou mais", "pct")
                 .coluna("abertas", "Abertas na régua", "int").coluna("abaixo", "Abaixo da referência", "int").barra("abaixo", "Abaixo da referência");
         for (var m : ref) {
@@ -199,7 +196,7 @@ public class Ponto12 implements AnalisePonto {
 
         var d = distancia(c);
         long total = d.stream().mapToLong(m -> l(m, "n")).sum();
-        var dq = Quadro.de("distancia", "Abertas na régua: tentativas feitas contra a referência do perfil")
+        var dq = Quadro.de("distancia", "Abertas na régua: tentativas feitas contra a referência do comportamento")
                 .nota("Ordens abertas, em visita, com " + x() + " a " + janela() + " meses. Abaixo da referência: estão na lista.")
                 .coluna("ordens", "Ordens", "int").coluna("parte", "Das abertas na régua", "pct").coluna("ultimo", "No último mês da janela", "int")
                 .barra("ordens", "Ordens");
@@ -238,7 +235,7 @@ public class Ponto12 implements AnalisePonto {
         String referencia = Boolean.TRUE.equals(l.get("p12_do_perfil"))
                 ? "ordens parecidas (" + l.get("p12_perfil") + ") receberam " + ref + " na janela regular (mediana de "
                 + Texto.inteiro(l.get("p12_base")) + " ordens)"
-                : "o perfil (" + l.get("p12_perfil") + ") tem poucas ordens de referência; vale a mediana geral, " + ref
+                : "o comportamento (" + l.get("p12_perfil") + ") tem poucas ordens de referência; vale a mediana geral, " + ref
                 + " (" + Texto.inteiro(l.get("p12_base_geral")) + " ordens)";
         int resta = janela() - idade;
         String prazo = resta <= 0 ? "Último mês da janela regular." : resta == 1 ? "Resta 1 mês de janela regular." : "Restam " + resta + " meses de janela regular.";

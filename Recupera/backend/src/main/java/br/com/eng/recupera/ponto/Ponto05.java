@@ -46,7 +46,7 @@ public class Ponto05 implements AnalisePonto {
     }
 
     static final String NOVO_DISPARO = "exists (select 1 from contato_aura a where a.ordem_id = o.id"
-            + " and a.disparo_em::date > o.data_retencao_agendamento + cast(:p_x as int))";
+            + " and a.disparo_em > cast(o.data_retencao_agendamento + cast(:p_x as int) as timestamp))";
 
     /** Quantas ordens de loja ha no recorte, e quantas tem a data da escolha (a leitura da coluna e a confirmar). */
     public long[] cobertura(Contexto c) {
@@ -128,7 +128,7 @@ public class Ponto05 implements AnalisePonto {
         return new ListaSql("", f.where(), f.params(), "o.data_retencao_agendamento",
                 "o.data_retencao_agendamento, :p_corte - o.data_retencao_agendamento p5_dias, "
                         + "(select min(a.disparo_em) from contato_aura a where a.ordem_id = o.id"
-                        + " and a.disparo_em::date > o.data_retencao_agendamento + cast(:p_x as int)) p5_disparo");
+                        + " and a.disparo_em > cast(o.data_retencao_agendamento + cast(:p_x as int) as timestamp)) p5_disparo");
     }
 
     @Override

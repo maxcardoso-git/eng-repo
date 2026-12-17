@@ -31,8 +31,10 @@ public class VisaoGeralController {
     private final BaseService base;
     private final PontoService pontos;
 
-    public VisaoGeralController(NamedParameterJdbcTemplate jdbc, BaseService base, PontoService pontos) {
-        this.jdbc = jdbc; this.base = base; this.pontos = pontos;
+    private final br.com.eng.recupera.agente.IaService ia;
+
+    public VisaoGeralController(NamedParameterJdbcTemplate jdbc, BaseService base, PontoService pontos, br.com.eng.recupera.agente.IaService ia) {
+        this.jdbc = jdbc; this.base = base; this.pontos = pontos; this.ia = ia;
     }
 
     /** Um quadro: titulo, nome da coluna de grupo, campo de origem e a expressao de agrupamento sobre "o". */
@@ -253,7 +255,53 @@ public class VisaoGeralController {
                         Map.of("quadro", "parceiro", "linha", destaque, "aberto", "1")));
             }
         }
+        // regiao: maior variacao de ordens em aberto (regiao atual da ordem)
+        var porRegiao = jdbc.queryForList("""
+            select coalesce(o.cluster, 'SEM REGIAO') regiao,
+                   count(*) filter (where c.carga_base_id = :ult) - count(*) filter (where c.carga_base_id = :ant) dif
+            from carga_ordem c join ordem o on o.ordem_id_bi = c.ordem
+            where c.carga_base_id in (:ult, :ant) and not c.coletado group by 1 having
+                   count(*) filter (where c.carga_base_id = :ult) <> count(*) filter (where c.carga_base_id = :ant)
+            order by abs(count(*) filter (where c.carga_base_id = :ult) - count(*) filter (where c.carga_base_id = :ant)) desc, 1 limit 1""", p);
+        if (!porRegiao.isEmpty()) {
+            var r = porRegiao.get(0);
+            long dif = n(r.get("dif"));
+            linhas.add(linha("Por região, a maior variação foi em " + Rotulos.nome((String) r.get("regiao")) + ": **" + Texto.inteiro(Math.abs(dif))
+                    + "** ordens em aberto a " + (dif < 0 ? "menos" : "mais") + ".", Map.of("quadro", "regiao", "linha", (String) r.get("regiao"), "aberto", "1")));
+        }
+
+        // gatilhos: entradas e saidas da situacao que mais mudou
+        var porGatilho = jdbc.queryForList("""
+            with u as (select ordem, unnest(gatilhos) g from carga_ordem where carga_base_id = :ult),
+                 a as (select ordem, unnest(gatilhos) g from carga_ordem where carga_base_id = :ant),
+                 e as (select u.g, count(*) n from u left join a on a.ordem = u.ordem and a.g = u.g where a.ordem is null group by 1),
+                 s as (select a.g, count(*) n from a left join u on u.ordem = a.ordem and u.g = a.g where u.ordem is null group by 1)
+            select p.numero, p.nome, coalesce(e.n, 0) entraram, coalesce(s.n, 0) sairam
+            from ponto p left join e on e.g = p.numero left join s on s.g = p.numero
+            where p.ativo and coalesce(e.n, 0) + coalesce(s.n, 0) > 0
+            order by coalesce(e.n, 0) + coalesce(s.n, 0) desc, p.posicao limit 1""", p);
+        if (!porGatilho.isEmpty()) {
+            var g = porGatilho.get(0);
+            linhas.add(linha("No gatilho \"" + g.get("nome") + "\", entraram **" + Texto.inteiro(g.get("entraram")) + "** ordens e saíram "
+                    + Texto.inteiro(g.get("sairam")) + ".", Map.of("situacao", String.valueOf(g.get("numero")))));
+        }
+
+        // acoes registradas: enviadas entre as duas cargas e em medicao
+        var acoes = jdbc.queryForMap("""
+            select count(*) filter (where criada_em::date > (select dados_ate from carga_base where id = :ant)) novas,
+                   count(*) filter (where encerrada_em is null) abertas
+            from acao_lote where ponto_numero is not null""", p);
+        if (n(acoes.get("abertas")) > 0) {
+            var l = linha("Ações registradas: **" + Texto.inteiro(acoes.get("abertas")) + "** em acompanhamento, "
+                    + Texto.inteiro(acoes.get("novas")) + " enviadas desde a carga anterior.", Map.of());
+            l.put("link", "/acoes");
+            linhas.add(l);
+        }
+        while (linhas.size() > 6) linhas.remove(linhas.size() - 1);
+        var escrito = ia.resumoCarga(ult, linhas);
+
         Map<String, Object> m = new LinkedHashMap<>();
+        m.put("origem", escrito);
         m.put("ultima", data(cargas.get(0).get("dados_ate")));
         m.put("anterior", data(cargas.get(1).get("dados_ate")));
         m.put("linhas", linhas);
