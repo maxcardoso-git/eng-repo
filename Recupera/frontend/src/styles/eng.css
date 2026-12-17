@@ -1609,3 +1609,23 @@ th[aria-sort='ascending'] .th-ordem, th[aria-sort='descending'] .th-ordem { colo
 .tema-grupo { border-top: 1px solid #D9D9D9; padding: 14px 0; }
 .tema-enriq { margin: 8px 0 0; padding-left: 18px; color: #5E5E5E; }
 @media (max-width: 900px) { .tema-etapas { grid-template-columns: 1fr 1fr; } }
+
+/* ---------- v4.8 etapa 5: agente ciente da tela ---------- */
+.ag-vendo { border: 1px solid #D9D9D9; padding: 12px 14px; margin-bottom: 14px; }
+.ag-vendo p { margin: 4px 0 0; font-size: 14px; }
+.ag-form textarea { width: 100%; font: inherit; padding: 10px; border: 1px solid #9B9B9B; }
+.ag-form .btn { margin-top: 8px; }
+.ag-atalhos { padding-left: 18px; margin: 14px 0; }
+.ag-atalhos li { margin: 6px 0; }
+.ag-resposta { border-top: 1px solid #D9D9D9; padding: 14px 0; }
+.ag-p { font-weight: 700; margin: 0 0 6px; }
+.ag-r { white-space: pre-wrap; margin: 0 0 8px; }
+.mapa-fluxo { display: flex; flex-wrap: wrap; gap: 0; list-style: none; padding: 0; margin: 16px 0; }
+.mapa-fluxo li { border: 1px solid #090909; padding: 10px 14px; font-weight: 700; }
+.mapa-fluxo li + li::before { content: '→'; color: #C51B88; margin: 0 10px 0 -2px; }
+.mapa-fluxo li + li { border-left: 0; }
+.mapa-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0; border-top: 1px solid #090909; }
+.mapa-tela { display: block; padding: 16px 16px 18px 0; border-bottom: 1px solid #D9D9D9; color: inherit; text-decoration: none; }
+.mapa-tela b { display: block; margin-bottom: 6px; }
+.mapa-tela span { color: #5E5E5E; font-size: 14px; }
+.mapa-tela:hover b { color: #C51B88; }

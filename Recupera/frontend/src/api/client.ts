@@ -194,6 +194,10 @@ export type AtalhosAgente = {
   frente: number; atalhos: { pergunta: string; sobre: string }[]; aguardando: AguardandoAgente | null
   modo: 'REGRA' | 'MODELO'; rotuloModo: string; ordens?: number; filtros: Record<string, string[]>; dataCorte: string | null
 }
+export type Sugestao = { id: number; campo_a: string; valor_a: string; campo_b: string; valor_b: string; ordens: number; coletadas: number
+  pct: number; pct_referencia: number; abertas: number; frase: string; acao: string | null; destino: string | null; destinoRotulo: string | null
+  origem_texto: string; situacao: 'PENDENTE' | 'APROVADA' | 'DESCARTADA'; decidida_por: string | null }
+export type Sugestoes = { sugestoes: Sugestao[]; aviso: string; comModelo: boolean }
 export type RascunhoAgente = { texto: string; textoOrigem: string; modo: 'REGRA' | 'MODELO'; campos: string[]; quantidade: number }
 
 export type SituacaoRecalculo = { ultimaAlteracao: string | null; ultimoCalculo: string | null; pendente: boolean; tarefa: Tarefa | null }
@@ -496,8 +500,11 @@ export const api = {
   lista: <T,>(frente: 1 | 2 | 3, nome: string, query: string, pagina = 0, limite = 25) =>
     get<{ linhas: T[]; pagina: number; limite: number }>(`/api/f${frente}/listas/${nome}?${query}&pagina=${pagina}&limite=${limite}`),
   csvUrl: (frente: 1 | 2 | 3, nome: string, query: string) => `${BASE}/api/f${frente}/listas/${nome}?${query}&formato=csv`,
-  agente: (frente: 1 | 2 | 3, pergunta: string, query: string) =>
-    pedir<RespostaAgente>('POST', `/api/f${frente}/agente?${query}`, { pergunta }),
+  agente: (frente: 1 | 2 | 3, pergunta: string, query: string, tela?: string) =>
+    pedir<RespostaAgente>('POST', `/api/f${frente}/agente?${query}`, { pergunta, tela }),
+  leituraOrdem: (id: string) => get<{ texto: string; origem: string; guardada: boolean }>(`/api/ordens/${encodeURIComponent(id)}/leitura`),
+  sugestoes: (frente: number) => get<Sugestoes>(`/api/temas/${frente}/sugestoes`),
+  decidirSugestao: (id: number, decisao: 'aprovar' | 'descartar') => pedir<{ id: number; situacao: string }>('POST', `/api/sugestoes/${id}/${decisao}`),
   atalhosAgente: (frente: 1 | 2 | 3, query: string) => get<AtalhosAgente>(`/api/f${frente}/agente/atalhos?${query}`),
   rascunhoEnvio: (query: string, pedido: PedidoEnvio) => pedir<RascunhoAgente>('POST', `/api/envios/rascunho?${query}`, pedido),
   previaEnvio: (query: string, pedido: PedidoEnvio) => pedir<PreviaEnvio>('POST', `/api/envios/previa?${query}`, pedido),

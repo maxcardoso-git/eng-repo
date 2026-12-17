@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { api, type ComportamentoDetalhe, type MetaPonto, type Situacao, type Tema as Dados } from '../api/client'
+import { api, type Sugestoes, type ComportamentoDetalhe, type MetaPonto, type Situacao, type Tema as Dados } from '../api/client'
 import { BarraFiltros } from '../components/BarraFiltros'
 import { ConfirmarEnvio } from '../components/ConfirmarEnvio'
 import { Carregando, Erro, SemBase } from '../components/Estados'
@@ -62,6 +62,7 @@ function Principal({ frente }: { frente: 1 | 2 | 3 }) {
         {frente === 2 && <Clusterizacao d={d} lista={lista} />}
         {frente === 3 && <Funeral d={d} lista={lista} query={query} />}
         <Gatilhos gatilhos={d.gatilhos} query={query} />
+        <SugestoesIa frente={frente} query={query} />
         {d.enriquecimento && <section className="secao"><h2>Sugestão de enriquecimento</h2>
           <ul className="tema-enriq">{d.enriquecimento.map(e => <li key={e}>{e}</li>)}</ul></section>}
       </>}
@@ -258,3 +259,42 @@ function Gatilhos({ gatilhos, query }: { gatilhos: Situacao[]; query: string }) 
   )
 }
 
+
+/** Sugestoes da IA para avaliar (docs/15, secao 9.4): grupos calculados pela ferramenta; so vira gatilho com aprovacao. */
+function SugestoesIa({ frente, query }: { frente: 1 | 2 | 3; query: string }) {
+  const [versao, setVersao] = useState(0)
+  const { dados: s, erro } = useDados<Sugestoes>(() => api.sugestoes(frente), `${frente}|${versao}`)
+  const decidir = async (id: number, d: 'aprovar' | 'descartar') => { await api.decidirSugestao(id, d); setVersao(v => v + 1) }
+  if (erro) return null
+  return (
+    <section className="secao">
+      <h2>Sugestões da IA para avaliar</h2>
+      <p className="nota">{s?.aviso ?? 'São diferenças observadas na base. Não provam causa.'}</p>
+      {!s && <Carregando linhas={2} rotulo="Calculando os grupos" />}
+      {s && s.sugestoes.length === 0 && <p className="nota">Nenhum grupo se afasta do conjunto com a amostra mínima.</p>}
+      {s && s.sugestoes.length > 0 && (
+        <table className="t sit-tab">
+          <thead><tr><th>Grupo encontrado</th><th className="n">Em aberto</th><th>Ação possível</th><th>Destino</th><th /></tr></thead>
+          <tbody>
+            {s.sugestoes.map(g => (
+              <tr key={g.id}>
+                <td>{g.frase}{g.situacao === 'APROVADA' && <span className="etiqueta" style={{ marginLeft: 8 }}>gatilho, sugerido pela IA</span>}</td>
+                <td className="n"><Link className="lnk" to={`/ordens?${comRecorte(query, { quadro: 'sugestao', linha: String(g.id), aberto: '1' })}`}>{fmtInt(g.abertas)}</Link></td>
+                <td>{g.acao}</td>
+                <td>{g.destinoRotulo}</td>
+                <td className="acoes-linha">
+                  {g.situacao === 'PENDENTE' && <>
+                    <button className="btn btn-o btn-p" onClick={() => decidir(g.id, 'aprovar')}>Aprovar como gatilho</button>
+                    <button className="btn btn-o btn-p" onClick={() => decidir(g.id, 'descartar')}>Descartar</button>
+                  </>}
+                  <Link className="btn btn-o btn-p" to={`/ordens?${comRecorte(query, { quadro: 'sugestao', linha: String(g.id) })}`}>Ver ordens</Link>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {s && !s.comModelo && <p className="nota">{'Leitura automática indisponível agora: as frases saem por regra.'}</p>}
+    </section>
+  )
+}

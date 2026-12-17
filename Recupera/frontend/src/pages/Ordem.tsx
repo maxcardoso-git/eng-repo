@@ -31,6 +31,7 @@ export function Ordem() {
   for (const k of ['ponto', 'visao']) { const v = params.get(k); if (v) extra.set(k, v) }
   const consulta = [query, extra.toString()].filter(Boolean).join('&')
   const { dados: d, erro } = useDados(() => api.ordem(id, consulta), `${id}?${consulta}|${estado?.ultimaCargaEm ?? ''}`)
+  const { dados: leitura } = useDados(() => api.leituraOrdem(id), `${id}|${estado?.ultimaCargaEm ?? ''}`)
 
   if (estado?.vazia) return <SemBase />
   if (erro && !d) return <Erro mensagem={erro} titulo="Ordem não encontrada" />
@@ -82,7 +83,7 @@ export function Ordem() {
         <aside>
           <div className="or-leitura">
             <h2>Leitura da ordem</h2>
-            {l.texto && <p className="or-leitura-texto">{l.texto}</p>}
+            <p className="or-leitura-texto">{leitura ? leitura.texto : 'Preparando a leitura…'}</p>
             <dl>
               <div><dt>Comportamento</dt><dd>{l.comportamento ?? 'não classificado'}</dd></div>
               <div><dt>Potencial observado</dt><dd>{o.coletado ? 'ordem coletada' : l.potencial.texto ?? 'sem dado'}</dd></div>

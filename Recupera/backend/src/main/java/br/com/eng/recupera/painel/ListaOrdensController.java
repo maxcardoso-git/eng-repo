@@ -162,6 +162,20 @@ public class ListaOrdensController {
             origem.put("destino", rt[1]);
             origem.put("bloco", rt[2]);
             regra = rt[2] + ": " + titulo + ".";
+        } else if ("sugestao".equals(quadro) && linha != null) {
+            var h = jdbc.queryForList("select campo_a, valor_a, campo_b, valor_b, frase from hipotese_gatilho where id = :id",
+                    Map.of("id", Long.parseLong(linha.replaceAll("\\D", "0"))));
+            if (h.isEmpty()) throw new RecusaCarga(HttpStatus.NOT_FOUND, "Sugestão não encontrada.");
+            var x = h.get(0);
+            conds.add(br.com.eng.recupera.agente.IaService.expressao((String) x.get("campo_a")) + " = :p_va and "
+                    + br.com.eng.recupera.agente.IaService.expressao((String) x.get("campo_b")) + " = :p_vb");
+            params.addValue("p_va", x.get("valor_a")).addValue("p_vb", x.get("valor_b"));
+            titulo = (String) x.get("frase");
+            slug = "sugestao_" + linha;
+            origem.put("tema", "Sugestões da IA");
+            origem.put("destino", "/");
+            origem.put("bloco", "Sugestões da IA para avaliar");
+            regra = "Grupo calculado pela ferramenta: " + x.get("frase");
         } else if ("comportamento".equals(quadro) && linha != null) {
             var nome = jdbc.queryForList("select nome from comportamento where codigo = :c", Map.of("c", linha), String.class);
             if (nome.isEmpty()) throw new RecusaCarga(HttpStatus.NOT_FOUND, "Comportamento não encontrado.");

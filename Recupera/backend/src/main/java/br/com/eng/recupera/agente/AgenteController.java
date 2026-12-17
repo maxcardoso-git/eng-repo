@@ -13,13 +13,27 @@ import java.util.Map;
 @RestController
 public class AgenteController {
     private final AgenteService agente;
+    private final IaService ia;
 
-    public AgenteController(AgenteService agente) { this.agente = agente; }
+    public AgenteController(AgenteService agente, IaService ia) { this.agente = agente; this.ia = ia; }
+
+    @GetMapping("/api/ordens/{id}/leitura")
+    public Map<String, Object> leitura(@PathVariable String id) { return ia.leitura(id); }
+
+    @GetMapping("/api/temas/{frente}/sugestoes")
+    public Map<String, Object> sugestoes(@PathVariable int frente) { return ia.sugestoes(frente); }
+
+    @PostMapping("/api/sugestoes/{id}/{decisao}")
+    public Map<String, Object> decidir(@PathVariable long id, @PathVariable String decisao, java.security.Principal quem) {
+        if (!decisao.equals("aprovar") && !decisao.equals("descartar")) throw new IllegalArgumentException("Decisão inválida.");
+        return ia.decidir(id, decisao.equals("aprovar"), quem.getName());
+    }
 
     @PostMapping({"/api/f{frente}/agente", "/api/agente/{frente}"})
     public Map<String, Object> perguntar(@PathVariable int frente, @RequestParam MultiValueMap<String, String> q,
                                          @RequestBody Map<String, String> body) {
-        return agente.perguntar(frente, body.getOrDefault("pergunta", ""), q);
+        AgenteService.TELA.set(body.get("tela"));
+        try { return agente.perguntar(frente, body.getOrDefault("pergunta", ""), q); } finally { AgenteService.TELA.remove(); }
     }
 
     @GetMapping({"/api/f{frente}/agente/atalhos", "/api/agente/{frente}/atalhos"})

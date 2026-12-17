@@ -4,6 +4,7 @@ import { api } from '../api/client'
 import { useSessao } from '../contexto/Sessao'
 import { semChaves, useFiltros } from '../hooks/useFiltros'
 import { FiltrosTopo } from './FiltrosTopo'
+import { PainelAgente } from './PainelAgente'
 
 export type ItemNav = { rotulo: string; para: string }
 
@@ -34,7 +35,8 @@ const MENU: { rotulo: string; para: string; dono: (caminho: string, frente: numb
  * usuario; logo abaixo a barra de filtros, que vale para tudo o que a tela mostra; e o rodape.
  */
 export function Shell() {
-  const { query } = useFiltros()
+  const { query, filtros } = useFiltros()
+  const [agenteAberto, setAgenteAberto] = useState(false)
   const loc = useLocation()
   const caminho = loc.pathname
   // /ponto/:n pertence ao tema do ponto (1 a 5, 6 a 10, 11 a 15); a lista de uma situacao pelo numero e a ordem aberta de
@@ -57,7 +59,9 @@ export function Shell() {
     document.querySelector('.topo-nav a.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [frente, caminho])
 
-  const agente = `/f${frente?.n ?? 1}/agente${q}`
+  const tela = caminho === '/' ? 'Visão geral' : caminho.startsWith('/ordens') ? 'Lista de ordens' : caminho.startsWith('/ordem/') ? `Ordem ${decodeURIComponent(caminho.slice(7))}`
+    : caminho.startsWith('/acoes') ? 'Ações registradas' : caminho.startsWith('/ponto/') ? 'Análise da situação' : caminho.startsWith('/administracao') ? 'Administração'
+      : frente ? `${frente.nome}${new URLSearchParams(loc.search).get('aba') ? `, aba ${new URLSearchParams(loc.search).get('aba')}` : ''}` : document.title
 
   return (
     <div className="app">
@@ -77,13 +81,14 @@ export function Shell() {
         </nav>
         <div className="topo-dir">
           <BuscarOrdem consulta={q} />
-          <Link className={`topo-agente${/\/agente$/.test(caminho) ? ' on' : ''}`} to={agente}>
+          <button className={`topo-agente${agenteAberto ? ' on' : ''}`} onClick={() => setAgenteAberto(true)}>
             <i aria-hidden="true" />Agente
-          </Link>
+          </button>
           <MenuUsuario />
         </div>
       </header>
 
+      {agenteAberto && <PainelAgente frente={(frente?.n ?? 1) as 1 | 2 | 3} tela={tela} query={query} filtros={filtros as Record<string, string[]>} aoFechar={() => setAgenteAberto(false)} />}
       <FiltrosTopo />
 
       {frente && !caminho.endsWith('/agente') && (

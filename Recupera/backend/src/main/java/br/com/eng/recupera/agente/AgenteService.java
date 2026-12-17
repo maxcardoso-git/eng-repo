@@ -77,6 +77,9 @@ public class AgenteService {
         this.modelo = provedor.ativo();
     }
 
+    /** O que a tela informa ao agente (docs/15, 9.1): tela, bloco aberto. Definido pelo controller a cada pergunta. */
+    static final ThreadLocal<String> TELA = new ThreadLocal<>();
+
     public boolean comModelo() { return modelo != null; }
 
     /** Rotulo da resposta escrita pelo modelo: diz qual modelo, para a Vivo saber de onde veio o texto. */
@@ -281,9 +284,10 @@ public class AgenteService {
 
         String texto = r.texto.toString();
         String modo = "REGRA";
+        String telaPedida = TELA.get();
         if (modelo != null && r.modeloPode) {
             try {
-                String doModelo = CompletableFuture.supplyAsync(() -> chamarModelo(original, r, k))
+                String doModelo = CompletableFuture.supplyAsync(() -> { TELA.set(telaPedida); try { return chamarModelo(original, r, k); } finally { TELA.remove(); } })
                         .get(limiteSegundos, TimeUnit.SECONDS);
                 if (doModelo != null && !doModelo.isBlank()) { texto = limpar(doModelo); modo = "MODELO"; }
             } catch (Exception e) {
@@ -826,7 +830,8 @@ public class AgenteService {
     private String chamarModelo(String pergunta, Resposta r, Consulta k) {
         String filtros = k.todaBase() ? "nenhum (a pergunta pede toda a base)"
                 : k.filtrada() ? k.c().filtros().comoMapa().toString() : "nenhum";
-        String contexto = "Filtros: " + filtros + "\nData de corte: " + dia(k.c().corte()) + "\nResultado das consultas:\n" + r.texto
+        String tela = TELA.get();
+        String contexto = (tela == null || tela.isBlank() ? "" : "Tela aberta: " + tela.strip().substring(0, Math.min(200, tela.strip().length())) + "\n") + "Filtros: " + filtros + "\nData de corte: " + dia(k.c().corte()) + "\nResultado das consultas:\n" + r.texto
                 + "\nCampos de origem: " + String.join(", ", r.campos) + "\nFonte: " + String.join(", ", r.fontes);
         return modelo.responder(SISTEMA, "Pergunta: " + pergunta + "\n\n" + contexto + "\n\nResponda à pergunta com esses dados.");
     }

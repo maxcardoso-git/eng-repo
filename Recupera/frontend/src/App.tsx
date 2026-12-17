@@ -13,6 +13,7 @@ import { Regras } from './pages/admin/Regras'
 import { Cobertura } from './pages/admin/Cobertura'
 import { Apagar } from './pages/admin/Apagar'
 import { Tema } from './pages/Tema'
+import { Mapa } from './pages/Mapa'
 import { ListaF1 } from './pages/f1/Lista'
 import { RupturasF1 } from './pages/f1/Rupturas'
 import { PerfilF2 } from './pages/f2/Perfil'
@@ -24,7 +25,7 @@ import { Destinos } from './pages/admin/Destinos'
 import { AnalisePonto } from './pages/ponto/Analise'
 import { Ordem } from './pages/Ordem'
 import { Agente } from './pages/Agente'
-import { EmConstrucao, NaoEncontrada } from './pages/EmConstrucao'
+import { NaoEncontrada } from './pages/EmConstrucao'
 
 /**
  * Rotas (docs/12, secao 4; docs/15, secoes 3 e 4). /entrar e a unica publica; o resto exige sessao e roda dentro do Shell.
@@ -49,9 +50,7 @@ export default function App() {
               <Route path="administracao/cobertura" element={<Cobertura />} />
               <Route path="administracao/apagar" element={<Apagar />} />
               <Route path="administracao/destinos" element={<Destinos />} />
-              <Route path="mapa" element={
-                <EmConstrucao sobre="Mapa do portal" nome="As telas e como se navega" doc="docs/15-pacote-de-atualizacao-v4.md" tela="seção 3.4"
-                              texto="O mapa das telas e o fluxo de navegação, como página do próprio portal." />} />
+              <Route path="mapa" element={<Mapa />} />
               <Route path="dados" element={<Navigate to="/administracao/carregar" replace />} />
               <Route path="cobertura" element={<Navigate to="/administracao/cobertura" replace />} />
               <Route path="parametros" element={<Navigate to="/administracao/regras" replace />} />
