@@ -153,6 +153,26 @@ public class ListaOrdensController {
             slug = "novas";
             origem.put("bloco", "Resumo da carga");
             regra = "Ordens da carga em uso que não estavam na carga anterior (fotografia por ordem).";
+        } else if (Recortes.de(quadro, linha) != null) {
+            var rt = Recortes.de(quadro, linha);
+            conds.add(rt[4]);
+            titulo = rt[3];
+            slug = quadro + "_" + linha.toLowerCase(Locale.ROOT);
+            origem.put("tema", rt[0]);
+            origem.put("destino", rt[1]);
+            origem.put("bloco", rt[2]);
+            regra = rt[2] + ": " + titulo + ".";
+        } else if ("comportamento".equals(quadro) && linha != null) {
+            var nome = jdbc.queryForList("select nome from comportamento where codigo = :c", Map.of("c", linha), String.class);
+            if (nome.isEmpty()) throw new RecusaCarga(HttpStatus.NOT_FOUND, "Comportamento não encontrado.");
+            conds.add("o.comportamento = :p_linha");
+            params.addValue("p_linha", linha);
+            titulo = nome.get(0);
+            slug = "comportamento_" + linha.toLowerCase(Locale.ROOT);
+            origem.put("tema", "Clusterização");
+            origem.put("destino", "/f2");
+            origem.put("bloco", "Comportamento");
+            regra = "Comportamento na primeira tentativa: " + titulo + ".";
         } else if (quadro != null && !quadro.isBlank()) {
             String expr = VisaoGeralController.expressao(quadro);
             if (expr == null || linha == null) throw new RecusaCarga(HttpStatus.BAD_REQUEST, "Recorte desconhecido: " + quadro + ".");

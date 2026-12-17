@@ -25,11 +25,10 @@ export function CartaoDePonto({ p }: { p: ResumoPonto }) {
   const { query } = useFiltros()
   const q = semChaves(query)
   const sufixo = q ? `?${q}` : ''
-  const num = String(p.numero).padStart(2, '0')
   if (!p.pronto || !p.cartao) {
     return (
       <article className="cartao cartao-quieto">
-        <div className="cartao-n">Ponto {num}</div>
+        <div className="cartao-n">Gatilho</div>
         <h3>{p.nome}</h3>
         <div className="cartao-v cartao-v-quieto">Em construção</div>
         <p className="cartao-nota">A análise deste ponto entra numa próxima entrega.</p>
@@ -38,7 +37,7 @@ export function CartaoDePonto({ p }: { p: ResumoPonto }) {
   }
   return (
     <article className="cartao">
-      <div className="cartao-n">Ponto {num}</div>
+      <div className="cartao-n">Gatilho</div>
       <h3>{p.nome}</h3>
       <div className="cartao-v">{fmtInt(p.cartao.valor)} <span>{p.cartao.unidade}</span></div>
       <p className="cartao-rot">{p.cartao.rotulo}</p>

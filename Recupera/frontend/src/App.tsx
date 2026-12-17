@@ -12,13 +12,11 @@ import { Cargas } from './pages/admin/Cargas'
 import { Regras } from './pages/admin/Regras'
 import { Cobertura } from './pages/admin/Cobertura'
 import { Apagar } from './pages/admin/Apagar'
-import { PainelF1 } from './pages/f1/Painel'
+import { Tema } from './pages/Tema'
 import { ListaF1 } from './pages/f1/Lista'
 import { RupturasF1 } from './pages/f1/Rupturas'
-import { PainelF2 } from './pages/f2/Painel'
 import { PerfilF2 } from './pages/f2/Perfil'
 import { ParceirosF2 } from './pages/f2/Parceiros'
-import { PainelF3 } from './pages/f3/Painel'
 import { ReguaF3 } from './pages/f3/Regua'
 import { CurvaF3 } from './pages/f3/Curva'
 import { AcoesRegistradas } from './pages/AcoesRegistradas'
@@ -57,15 +55,15 @@ export default function App() {
               <Route path="dados" element={<Navigate to="/administracao/carregar" replace />} />
               <Route path="cobertura" element={<Navigate to="/administracao/cobertura" replace />} />
               <Route path="parametros" element={<Navigate to="/administracao/regras" replace />} />
-              <Route path="f1" element={<PainelF1 />} />
+              <Route path="f1" element={<Tema key="f1" frente={1} />} />
               <Route path="f1/lista/:tipo" element={<ListaF1 />} />
               <Route path="f1/rupturas" element={<RupturasF1 />} />
               <Route path="f1/agente" element={<Agente key="f1" frente={1} />} />
-              <Route path="f2" element={<PainelF2 />} />
+              <Route path="f2" element={<Tema key="f2" frente={2} />} />
               <Route path="f2/perfil/:codigo" element={<PerfilF2 />} />
               <Route path="f2/parceiros" element={<ParceirosF2 />} />
               <Route path="f2/agente" element={<Agente key="f2" frente={2} />} />
-              <Route path="f3" element={<PainelF3 />} />
+              <Route path="f3" element={<Tema key="f3" frente={3} />} />
               <Route path="f3/regua" element={<ReguaF3 />} />
               <Route path="f3/curva" element={<CurvaF3 />} />
               <Route path="f3/agente" element={<Agente key="f3" frente={3} />} />

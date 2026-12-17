@@ -1590,3 +1590,22 @@ th[aria-sort='ascending'] .th-ordem, th[aria-sort='descending'] .th-ordem { colo
   .ce-blocos, .ar-faixa { grid-template-columns: 1fr 1fr; }
   .ar-det { grid-template-columns: 1fr; padding: 24px; }
 }
+
+/* ---------- v4.8 etapa 4: telas de tema ---------- */
+.tema-abas { margin-top: 8px; }
+.tema-cab { padding: 28px 0 4px; }
+.tema-cab h1 { margin: 0; }
+.tema-etapas { display: grid; grid-template-columns: repeat(5, 1fr); border-top: 1px solid #090909; margin-top: 16px; }
+.tema-etapas > div { padding: 18px 16px 18px 0; }
+.tema-etapas > div + div { padding-left: 16px; border-left: 1px solid #D9D9D9; }
+.tema-etapas b { display: block; font-size: 40px; font-weight: 300; line-height: 1.1; }
+.tema-num { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; color: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.tema-num.rosa { color: #C51B88; }
+.tema-2x2 th { width: 16%; }
+.tema-casa { vertical-align: top; }
+.tema-casa.destaque { box-shadow: inset 3px 0 0 #C51B88; background: #F3F3F3; }
+.tema-casa p { margin: 8px 0 0; font-size: 14px; color: #5E5E5E; }
+.tema-escuro th, .tema-escuro td { color: #FCFCFC; border-color: #2B2B2B; }
+.tema-grupo { border-top: 1px solid #D9D9D9; padding: 14px 0; }
+.tema-enriq { margin: 8px 0 0; padding-left: 18px; color: #5E5E5E; }
+@media (max-width: 900px) { .tema-etapas { grid-template-columns: 1fr 1fr; } }

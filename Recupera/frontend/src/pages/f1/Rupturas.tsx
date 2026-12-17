@@ -169,7 +169,7 @@ export function RupturasF1() {
               <div className="secao-cab">
                 <div>
                   <h2>Jornada percorrida antes da 1ª visita</h2>
-                  <p className="sub">Ponto 1. Cada ordem cai em um grupo só; os grupos somam as {fmtInt(d.total)} ordens do recorte. A última
+                  <p className="sub">Cada ordem cai em um grupo só; os grupos somam as {fmtInt(d.total)} ordens do recorte. A última
                     coluna é a coleta de cada grupo.</p>
                 </div>
               </div>
@@ -189,8 +189,8 @@ export function RupturasF1() {
               <p className="nota">Visita sem agendamento é modalidade prevista, não erro. O grupo sem agendamento e sem contato é candidato a
                 ruptura: falta a Vivo definir a jornada prevista para cada perfil.</p>
               <div className="acoes-linha">
-                <Link className="btn" to={lista(1)}>Ver lista do ponto 1 ({fmtInt(d.listas.p1)})</Link>
-                <Link className="lnk" to={`/ponto/1${query ? `?${query}` : ''}`}>Análise do ponto 1</Link>
+                <Link className="btn" to={lista(1)}>Ver ordens ({fmtInt(d.listas.p1)})</Link>
+                <Link className="lnk" to={`/ponto/1${query ? `?${query}` : ''}`}>Análise da situação</Link>
               </div>
               <Origem campos={d.campos} regra={d.regra1} fonte={d.fonte} />
             </div>
@@ -199,7 +199,7 @@ export function RupturasF1() {
               <div className="secao-cab">
                 <div>
                   <h2>Contato antes da 1ª visita</h2>
-                  <p className="sub">Ponto 4. Coleta na primeira visita das ordens com visita, com e sem contato antes, para cada modalidade.</p>
+                  <p className="sub">Coleta na primeira visita das ordens com visita, com e sem contato antes, para cada modalidade.</p>
                 </div>
               </div>
               {d.contato.map(c => (
@@ -207,8 +207,8 @@ export function RupturasF1() {
               ))}
               <AvisoObservado />
               <div className="acoes-linha">
-                <Link className="btn" to={lista(4)}>Ver lista do ponto 4 ({fmtInt(d.listas.p4)})</Link>
-                <Link className="lnk" to={`/ponto/4${query ? `?${query}` : ''}`}>Análise do ponto 4</Link>
+                <Link className="btn" to={lista(4)}>Ver ordens ({fmtInt(d.listas.p4)})</Link>
+                <Link className="lnk" to={`/ponto/4${query ? `?${query}` : ''}`}>Análise da situação</Link>
               </div>
               <Origem campos={d.campos} regra={d.regra4} fonte={d.fonte} />
             </div>

@@ -350,6 +350,19 @@ export type VisaoGeral = {
   fases: FaseVisao[]; fasesRegra: string; quadros: QuadroVisao[]; situacoes: Situacao[]; situacoesTotal: number
   resumoCarga: ResumoCarga | null; campos: string[]; fonte: string
 }
+export type EtapaTema = { chave: string; nome: string; regra: string; passaram: number; linha: string | null; ficaramTexto: string | null; ficaram: number | null }
+export type CasaContato = { linha: string; agendamento: string; contato: string; ordens: number; primeiraVisita: number | null; ateHoje: number | null; abertas: number | null }
+export type ComportamentoLinha = { codigo: string; nome: string; regra: string; comInsucesso: boolean; ordens: number; coletadas: number | null; abertas: number }
+export type ItemNumero = { chave: string; rotulo: string; valor: number; extra: string | null }
+export type GrupoBaixa = { codigo: string; nome: string; regra: string; ordens: number; faltas: { item: string; rotulo: string; ordens: number }[] }
+export type Tema = Rodape & { frente: 1 | 2 | 3; titulo: string; gatilhos: Situacao[]
+  etapas?: EtapaTema[]; contatoAntes?: CasaContato[]; contatoAntesTexto?: string; enriquecimento?: string[]
+  comportamentos?: ComportamentoLinha[]
+  fases?: { faixa: string; nome: string; abertas: number; mudam: number | null }[]; baixa?: number; checklist?: ItemNumero[]; grupos?: GrupoBaixa[]; textos?: string[] }
+export type ComportamentoDetalhe = { codigo: string; nome: string; abertas: number; conclusao: string | null; aviso: string; campos: string[]
+  passos: { passo: string; nome: string; ordens: number; coletadas: number | null; visitasPorColeta: number | null; contatosPorColeta: number | null }[]
+  quem: { involuntaria: number | null; surpresa: number | null; apartamento: number | null; casa: number | null; naoInformado: number | null; regioes: { regiao: string; pct: number | null }[] }
+  potencial: { tentativa: number; chegaram: number; coletaram: number | null }[] }
 export type Situacoes = { temas: { frente: 1 | 2 | 3; tema: string; situacoes: Situacao[] }[]; dataCorte: string | null }
 export type ColunaPropria = { chave: string; rotulo: string; tipo: 'data' | 'n' | 'simnao' | 'texto' }
 export type LinhaOrdem = { ordem: string; desconexao: string | null; cidade: string | null; uf: string | null; parceiroAtual: string | null
@@ -517,6 +530,8 @@ export const api = {
   historicoOrdemCsv: (id: string) => `${BASE}/api/ordens/${encodeURIComponent(id)}/historico.csv`,
   visaoGeral: (query: string) => get<VisaoGeral>(`/api/visao-geral?${query}`),
   situacoes: (query: string) => get<Situacoes>(`/api/situacoes?${query}`),
+  tema: (frente: number, query: string) => get<Tema>(`/api/temas/${frente}?${query}`),
+  comportamento: (codigo: string, query: string) => get<ComportamentoDetalhe>(`/api/temas/2/comportamentos/${encodeURIComponent(codigo)}?${query}`),
   ordens: (consulta: string) => get<ListaOrdens>(`/api/ordens?${consulta}`),
   csvOrdens: (consulta: string) => `${BASE}/api/ordens?${consulta}${consulta ? '&' : ''}formato=csv`,
 
