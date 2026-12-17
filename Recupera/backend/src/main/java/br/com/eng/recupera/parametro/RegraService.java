@@ -315,13 +315,12 @@ public class RegraService {
         var ctx = new AnalisePonto.Contexto(FiltroParams.de(new LinkedMultiValueMap<>()), new LinkedMultiValueMap<>(), corte);
         // situacao que depende da classificacao dos parceiros aguarda a Vivo enquanto nao houver especializado informado
         // (docs/15, secao 11): nao tem lista, entao nao entra no efeito
-        boolean classificados = Boolean.TRUE.equals(jdbc.queryForObject(
-                "select exists (select 1 from parceiro where tipo = 'ESPECIALIZADO' and tipo_origem <> 'PRELIMINAR')", Boolean.class));
+        boolean classificados = pontos.parceirosClassificados();
         for (int n : pontos.ativos()) {
             var p = pontos.analise(n);
             if (p == null) continue;
             var meta = repo.ponto(n);
-            if (!classificados && meta.get("dependeDe") instanceof List<?> d && d.contains("PARCEIRO_TIPO")) continue;
+            if (!classificados && PontoService.dependeDoTipoDeParceiro(meta)) continue;
             m.put("S" + n, new Medida("Situação", (String) meta.get("nome"), new HashSet<>(pontos.ordensDaLista(p, ctx))));
         }
         for (var g : List.of("COMPLETO", "INCOMPLETO", "DIVERGENCIA"))

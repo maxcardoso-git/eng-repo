@@ -38,8 +38,50 @@ public class PontoService {
                o.qtde_contato_cliente contatos, coalesce(pf.nome_normalizado, 'SEM PARCEIRO') parceiro_atual, o.potencial,
                o.potencial_tentativa, o.potencial_base, o.potencial_coletadas, o.potencial_fonte, o.perfil""";
 
-    private static String from(AnalisePonto.ListaSql l) {
+    public static String from(AnalisePonto.ListaSql l) {
         return " from ordem o left join parceiro pf on pf.id = o.parceiro_final_id " + l.joins() + " where (" + l.where() + ")";
+    }
+
+    /** Parceiro ESPECIALIZADO informado pela Vivo (o preliminar nao conta): sem ele, a situacao que depende do tipo aguarda. */
+    public boolean parceirosClassificados() {
+        return Boolean.TRUE.equals(jdbc.getJdbcOperations().queryForObject(
+                "select exists (select 1 from parceiro where tipo = 'ESPECIALIZADO' and tipo_origem <> 'PRELIMINAR')", Boolean.class));
+    }
+
+    public static boolean dependeDoTipoDeParceiro(Map<String, Object> meta) {
+        return meta != null && meta.get("dependeDe") instanceof List<?> d && d.contains("PARCEIRO_TIPO");
+    }
+
+    /**
+     * As situacoes ativas (docs/15, secao 6) com a quantidade nos filtros. A que depende da classificacao dos parceiros
+     * fica sem numero ("aguarda") enquanto a Vivo nao informar o especializado; a de parceiros conta destaques, nao ordens.
+     */
+    public List<Map<String, Object>> situacoes(AnalisePonto.Contexto c) {
+        boolean classificados = parceirosClassificados();
+        var r = new ArrayList<Map<String, Object>>();
+        for (int n : ativos()) {
+            var meta = repo.ponto(n);
+            AnalisePonto p = pontos.get(n);
+            boolean aguarda = !classificados && dependeDoTipoDeParceiro(meta);
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("numero", n);
+            m.put("slug", meta.get("slug"));
+            m.put("nome", meta.get("nome"));
+            m.put("frente", meta.get("frente"));
+            m.put("acao", meta.get("acao"));
+            m.put("destino", meta.get("destinoRotulo"));
+            m.put("aguarda", aguarda ? "aguarda a classificação dos parceiros" : null);
+            m.put("contaOrdens", p == null || p.contaOrdens());
+            Long ordens = p == null || aguarda || c.corte() == null ? null : contar(p, c);
+            m.put("ordens", ordens);
+            if (p != null && ordens != null && !p.contaOrdens()) {
+                var cartao = p.cartao(c, ordens);
+                m.put("valor", cartao.valor());
+                m.put("unidade", cartao.unidade());
+            }
+            r.add(m);
+        }
+        return r;
     }
 
     public long contar(AnalisePonto p, AnalisePonto.Contexto c) {

@@ -200,7 +200,8 @@ public class Ponto14 implements AnalisePonto {
         var f = FiltroSql.completo(c.filtros(), "o").condicao("not o.coletado").condicao("coalesce(o.canal_retencao, 'PAP') = 'PAP'")
                 .condicao("o.idade_meses = cast(:p_janela as int)").condicao("coalesce(o.qtde_tot_visita, 0) < cast(:p_n as int)");
         f.params().addValue("p_janela", janela()).addValue("p_n", n()).addValue("p_corte", c.corte());
-        return new ListaSql("", f.where(), f.params(), "coalesce(o.qtde_tot_visita, 0), o.data_desconexao, o.potencial desc nulls last",
+        // docs/15, secao 5.6: nesta lista o potencial observado e a ordenacao padrao
+        return new ListaSql("", f.where(), f.params(), "o.potencial desc nulls last, coalesce(o.qtde_tot_visita, 0), o.data_desconexao",
                 "cast(o.data_desconexao + " + Ponto12.FIM + " as date) - cast(:p_corte as date) p14_dias");
     }
 

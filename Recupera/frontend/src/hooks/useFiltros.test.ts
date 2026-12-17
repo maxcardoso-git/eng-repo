@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { CHAVES, ROTULOS, aplicarFiltro, atalhoDoPeriodo, periodoDoAtalho, rotuloValor, semChaves } from './useFiltros'
 import { FAIXAS, GRUPOS_DO_PONTO, PERIODOS } from './useOpcoes'
+import { nomeProprio } from '../util/formato'
 
 describe('useFiltros', () => {
   it('toda chave tem rotulo e corresponde ao contrato da API', () => {
@@ -51,7 +52,20 @@ describe('chaves do ponto', () => {
     for (const g of Object.values(GRUPOS_DO_PONTO).flat()) expect(rotuloValor('grupo', g)).not.toBe(g)
     for (const p of PERIODOS) expect(rotuloValor('periodo', p)).not.toBe(p)
     for (const f of FAIXAS) expect(rotuloValor('faixaIdade', f)).not.toBe(f)
-    expect(rotuloValor('cluster', '(RJ) RIO DE JANEIRO')).toBe('(RJ) RIO DE JANEIRO')
+    expect(rotuloValor('tipoMaterial', 'HGU XPTO')).toBe('HGU XPTO')
+    expect(rotuloValor('cluster', '(RJ) RIO DE JANEIRO')).toBe('Rio de Janeiro')
+  })
+})
+
+describe('nome proprio', () => {
+  it('tira a UF do cluster, poe acento conhecido e deixa sigla como veio', () => {
+    expect(nomeProprio('(SP) SAO PAULO CAPITAL')).toBe('São Paulo capital')
+    expect(nomeProprio('(MG) UBERLÂNDIA')).toBe('Uberlândia')
+    expect(nomeProprio('CORREIOS PAP')).toBe('Correios PAP')
+    expect(nomeProprio('RL')).toBe('RL')
+    expect(nomeProprio('CSS')).toBe('CSS')
+    expect(nomeProprio('EU ENTREGO')).toBe('Eu Entrego')
+    expect(nomeProprio('TOTAL EXPRESS')).toBe('Total Express')
   })
 })
 

@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { nomeProprio } from '../util/formato'
 
 /**
  * Os filtros vivem na URL (CLAUDE.md, regra 3). Este hook e a unica porta de entrada e saida.
@@ -43,8 +44,11 @@ const VALORES: Partial<Record<Chave, Record<string, string>>> = {
   },
   periodo: { mes: 'Mês da data de corte', '3m': 'Últimos 3 meses', '12m': 'Últimos 12 meses' },
 }
+/** Chaves cujo valor vem em maiusculas da base e vai para a tela como nome proprio. */
+const NOMES: Chave[] = ['cluster', 'regional', 'cidade', 'parceiro']
 export const rotuloValor = (chave: Chave, valor: string) =>
-  (chave === 'de' || chave === 'ate') && /^\d{4}-\d{2}$/.test(valor) ? `${valor.slice(5)}/${valor.slice(0, 4)}` : VALORES[chave]?.[valor] ?? valor
+  (chave === 'de' || chave === 'ate') && /^\d{4}-\d{2}$/.test(valor) ? `${valor.slice(5)}/${valor.slice(0, 4)}`
+    : VALORES[chave]?.[valor] ?? (NOMES.includes(chave) ? nomeProprio(valor) : valor)
 
 /** Tira chaves de uma query string pronta (ex.: grupo e periodo ao sair de um ponto). */
 export function semChaves(query: string, chaves: Chave[] = CHAVES_DO_PONTO) {

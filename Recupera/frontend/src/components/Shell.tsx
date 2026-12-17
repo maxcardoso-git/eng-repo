@@ -22,7 +22,7 @@ export const FRENTES: { n: 1 | 2 | 3; nome: string; raiz: string; telas: ItemNav
 
 /** Menu do topo (docs/15, secao 3.1): as cinco telas, na ordem dos temas da Vivo. */
 const MENU: { rotulo: string; para: string; dono: (caminho: string, frente: number | null) => boolean }[] = [
-  { rotulo: 'Visão geral', para: '/', dono: c => c === '/' },
+  { rotulo: 'Visão geral', para: '/', dono: (c, f) => f === null && (c === '/' || c === '/ordens' || c === '/situacoes' || c.startsWith('/ordem/')) },
   { rotulo: 'Auditoria das comunicações', para: '/f1', dono: (_, f) => f === 1 },
   { rotulo: 'Clusterização', para: '/f2', dono: (_, f) => f === 2 },
   { rotulo: 'Funeral das ordens', para: '/f3', dono: (_, f) => f === 3 },
@@ -37,10 +37,15 @@ export function Shell() {
   const { query } = useFiltros()
   const loc = useLocation()
   const caminho = loc.pathname
-  // /ponto/:n pertence ao tema do ponto (1 a 5, 6 a 10, 11 a 15); a ordem aberta de uma lista (?ponto=n) tambem
-  const ponto = /^\/ponto\/(\d+)/.exec(caminho)?.[1] ?? (caminho.startsWith('/ordem/') ? new URLSearchParams(loc.search).get('ponto') : null)
+  // /ponto/:n pertence ao tema do ponto (1 a 5, 6 a 10, 11 a 15); a lista de uma situacao pelo numero e a ordem aberta de
+  // uma lista de tema (estado da navegacao) tambem
+  const busca = new URLSearchParams(loc.search)
+  const sit = caminho === '/ordens' ? busca.get('situacao') : null
+  const ponto = /^\/ponto\/(\d+)/.exec(caminho)?.[1] ?? (caminho.startsWith('/ordem/') ? busca.get('ponto') : null)
+    ?? (sit && /^\d+$/.test(sit) ? sit : null)
+  const veioDe = (loc.state as { temaDestino?: string } | null)?.temaDestino
   const frente = ponto && Number(ponto) >= 1 ? FRENTES[Math.min(2, Math.floor((Number(ponto) - 1) / 5))]
-    : FRENTES.find(f => caminho === f.raiz || caminho.startsWith(f.raiz + '/'))
+    : FRENTES.find(f => caminho === f.raiz || caminho.startsWith(f.raiz + '/') || (caminho.startsWith('/ordem') && veioDe === f.raiz))
   // grupo e periodo do scorecard so valem dentro de uma situacao: a navegacao entre telas leva os outros filtros
   const fora = semChaves(query)
   const q = fora ? `?${fora}` : ''

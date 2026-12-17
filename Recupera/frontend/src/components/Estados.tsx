@@ -71,3 +71,13 @@ export function Origem({ campos, regra, fonte }: { campos: string[]; regra?: str
     </dl>
   )
 }
+
+/** "De onde vem" (docs/15, secao 2): os campos de origem e a regra do calculo, fechados ate o clique. */
+export function DeOndeVem({ campos, regra, fonte, rotulo = 'De onde vem' }: { campos: string[]; regra?: string; fonte?: string; rotulo?: string }) {
+  return (
+    <details className="de-onde">
+      <summary>{rotulo}</summary>
+      <Origem campos={campos} regra={regra} fonte={fonte} />
+    </details>
+  )
+}

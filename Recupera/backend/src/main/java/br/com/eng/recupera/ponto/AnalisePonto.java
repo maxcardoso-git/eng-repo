@@ -38,6 +38,17 @@ public interface AnalisePonto {
 
     record Aguardando(String titulo, String pergunta, String texto) {}
 
+    /**
+     * Colunas proprias da lista (docs/15, secao 5.6), sobre os aliases de {@link ListaSql#extras()}. tipo: data, n, simnao
+     * (preenchido = sim) ou texto. Vazio: so as colunas comuns.
+     */
+    default List<Coluna> colunas() { return List.of(); }
+
+    record Coluna(String chave, String rotulo, String tipo) {}
+
+    /** A situacao conta ordens. A de parceiros fora do padrao conta destaques e nao entra no "O que pede acao agora". */
+    default boolean contaOrdens() { return true; }
+
     /** Filtros da URL, parametros que nao sao filtro (grupo, periodo) e a data de corte da base. */
     record Contexto(FiltroParams filtros, MultiValueMap<String, String> query, LocalDate corte) {
         public String param(String chave) { return query == null ? null : query.getFirst(chave); }

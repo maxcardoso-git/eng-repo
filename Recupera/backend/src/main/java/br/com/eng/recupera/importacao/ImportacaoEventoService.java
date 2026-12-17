@@ -125,15 +125,17 @@ public class ImportacaoEventoService implements Importador {
         eventos.clear(); despachos.clear();
     }
 
-    /** Regra 2 do dicionario: mesmo ordem, evento, status e data_input ao segundo. Mantem o menor id. */
+    /**
+     * Regra 2 do dicionario: mesmo ordem, evento, status e data_input ao segundo. Mantem o menor id.
+     * A janela agrupa vazio com vazio, como o group by; a juncao pela chave deixa o plano em hash (a versao com
+     * "is not distinct from" recalculava o agrupamento a cada linha e levava minutos por carga).
+     */
     private int deduplicar(long cargaId) {
         return jdbc.update("""
             update evento e set duplicado_de = d.menor
-            from (select ordem_id_evento, evento, status, date_trunc('second', data_input) di, min(id) menor
-                  from evento where carga_id = ? group by 1,2,3,4 having count(*) > 1) d
-            where e.carga_id = ? and e.ordem_id_evento = d.ordem_id_evento and e.evento is not distinct from d.evento
-              and e.status is not distinct from d.status and date_trunc('second', e.data_input) is not distinct from d.di
-              and e.id <> d.menor
-            """, cargaId, cargaId);
+            from (select id, min(id) over (partition by ordem_id_evento, evento, status, date_trunc('second', data_input)) menor
+                  from evento where carga_id = ?) d
+            where e.id = d.id and d.menor <> d.id
+            """, cargaId);
     }
 }

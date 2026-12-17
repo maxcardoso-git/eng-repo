@@ -3,7 +3,9 @@ import { SessaoProvider, RequerSessao } from './contexto/Sessao'
 import { BaseProvider } from './contexto/Base'
 import { Shell } from './components/Shell'
 import { Entrar } from './pages/Entrar'
-import { Inicio } from './pages/Inicio'
+import { VisaoGeral } from './pages/VisaoGeral'
+import { ListaDoPonto, ListaOrdens } from './pages/ListaOrdens'
+import { Situacoes } from './pages/Situacoes'
 import { Administracao } from './pages/admin/Administracao'
 import { Carregar } from './pages/admin/Carregar'
 import { Cargas } from './pages/admin/Cargas'
@@ -22,7 +24,6 @@ import { ReguaF3 } from './pages/f3/Regua'
 import { CurvaF3 } from './pages/f3/Curva'
 import { Medida } from './pages/Medida'
 import { AnalisePonto } from './pages/ponto/Analise'
-import { ListaPonto } from './pages/ponto/Lista'
 import { Ordem } from './pages/Ordem'
 import { Integracao, Integracoes } from './pages/Integracoes'
 import { Agente } from './pages/Agente'
@@ -41,7 +42,9 @@ export default function App() {
           <Route path="/entrar" element={<Entrar />} />
           <Route element={<RequerSessao />}>
             <Route element={<BaseProvider><Shell /></BaseProvider>}>
-              <Route index element={<Inicio />} />
+              <Route index element={<VisaoGeral />} />
+              <Route path="ordens" element={<ListaOrdens />} />
+              <Route path="situacoes" element={<Situacoes />} />
               <Route path="administracao" element={<Administracao />} />
               <Route path="administracao/carregar" element={<Carregar />} />
               <Route path="administracao/cargas" element={<Cargas />} />
@@ -70,7 +73,7 @@ export default function App() {
               <Route path="f3/curva" element={<CurvaF3 />} />
               <Route path="f3/agente" element={<Agente key="f3" frente={3} />} />
               <Route path="ponto/:n" element={<AnalisePonto />} />
-              <Route path="ponto/:n/lista" element={<ListaPonto />} />
+              <Route path="ponto/:n/lista" element={<ListaDoPonto />} />
               <Route path="ordem/:id" element={<Ordem />} />
               <Route path="integracoes" element={<Integracoes />} />
               <Route path="integracoes/:id" element={<Integracao />} />

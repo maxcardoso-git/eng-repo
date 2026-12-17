@@ -11,7 +11,8 @@ Três frentes sobre a mesma base de ordens de desconexão e coleta de equipament
 `docs/telas/v4/`. Ele vale sobre os docs 05 e 12 em navegação, nome de tela, texto e organização; os cálculos seguem o
 doc 12 com as correções da seção 11 do doc 15. Nenhuma tela mostra "ponto N" nem "perfil": cada situação tem nome em
 frase (seção 6) e o que era perfil é o comportamento do cliente. Cada carga fica guardada com a sua data
-(`carga_base`, `carga_ordem`); as ações registradas guardam o número da ordem e sobrevivem às cargas.
+(`carga_base`, `carga_ordem`); as ações registradas guardam o número da ordem e sobrevivem às cargas. A lista de ordens é
+uma só (`/ordens`, `GET /api/ordens`): o recorte vem na URL (`situacao`, `quadro` e `linha`, `aberto`), separado dos filtros.
 
 **Kit v3.0 (11/12/2026).** O documento de trabalho é `docs/12-especificacao-tela-a-tela.md`; a base de desenvolvimento é `scripts/base_ficticia/` (doc 13). Onde o doc 12 divergir dos docs 04, 05, 07 e 11, vale o doc 12.
 

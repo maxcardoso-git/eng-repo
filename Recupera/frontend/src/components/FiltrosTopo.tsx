@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'rea
 import { useBase } from '../contexto/Base'
 import { ATALHOS, atalhoDoPeriodo, periodoDoAtalho, rotuloValor, useFiltros, type Atalho } from '../hooks/useFiltros'
 import { useOpcoesTopo } from '../hooks/useOpcoes'
-import { fmtDia } from '../util/formato'
+import { fmtDia, nomeProprio } from '../util/formato'
 
 const ROTULO_ATALHO: Record<Atalho, string> = { mes: 'Mês', '3m': '3 meses', '12m': '12 meses', ano: '', tudo: 'Tudo' }
 const mes = (aaaamm: string | null | undefined) => (aaaamm ? `${aaaamm.slice(5, 7)}/${aaaamm.slice(0, 4)}` : '')
@@ -65,7 +65,7 @@ export function FiltrosTopo() {
 
       <div className="ftopo-grupo">
         <span className="ftopo-rot">Região</span>
-        <Caixa rotulo="Região" resumo={resumo(filtros.cluster, 'Todas', v => v)} ativo={!!filtros.cluster?.length} desabilitada={vazia}>
+        <Caixa rotulo="Região" resumo={resumo(filtros.cluster, 'Todas', nomeProprio)} ativo={!!filtros.cluster?.length} desabilitada={vazia}>
           {() => (
             <Lista vazio={!opcoes?.regioes.length} limpar={filtros.cluster?.length ? () => removerFiltro('cluster') : undefined}>
               {opcoes?.regioes.map(r => {
@@ -74,11 +74,11 @@ export function FiltrosTopo() {
                   <div key={r.regional} className="pop-grupo">
                     <button role="checkbox" aria-checked={todos} className="pop-op pop-op-grupo"
                             onClick={() => r.clusters.forEach(c => { if (todos || !filtros.cluster?.includes(c.cluster)) setFiltro('cluster', c.cluster, 'somar') })}>
-                      <span className="caixa" aria-hidden="true" /><span>{r.regional}</span>
+                      <span className="caixa" aria-hidden="true" /><span>{nomeProprio(r.regional)}</span>
                     </button>
                     {r.clusters.map(c => (
                       <Op key={c.cluster} marcado={!!filtros.cluster?.includes(c.cluster)} alternar={() => setFiltro('cluster', c.cluster, 'somar')}>
-                        {c.cluster}
+                        {nomeProprio(c.cluster)}
                       </Op>
                     ))}
                   </div>
@@ -91,11 +91,11 @@ export function FiltrosTopo() {
 
       <div className="ftopo-grupo">
         <span className="ftopo-rot">Parceiro</span>
-        <Caixa rotulo="Parceiro" resumo={resumo(filtros.parceiro, 'Todos', v => v)} ativo={!!filtros.parceiro?.length} desabilitada={vazia}>
+        <Caixa rotulo="Parceiro" resumo={resumo(filtros.parceiro, 'Todos', nomeProprio)} ativo={!!filtros.parceiro?.length} desabilitada={vazia}>
           {() => (
             <Lista vazio={!opcoes?.parceiros.length} limpar={filtros.parceiro?.length ? () => removerFiltro('parceiro') : undefined}>
               {opcoes?.parceiros.map(p => (
-                <Op key={p.nome} marcado={!!filtros.parceiro?.includes(p.nome)} alternar={() => setFiltro('parceiro', p.nome, 'somar')}>{p.nome}</Op>
+                <Op key={p.nome} marcado={!!filtros.parceiro?.includes(p.nome)} alternar={() => setFiltro('parceiro', p.nome, 'somar')}>{nomeProprio(p.nome)}</Op>
               ))}
             </Lista>
           )}

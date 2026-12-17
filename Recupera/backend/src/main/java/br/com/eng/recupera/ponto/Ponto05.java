@@ -124,10 +124,17 @@ public class Ponto05 implements AnalisePonto {
     @Override
     public ListaSql lista(Contexto c) {
         var f = filtro(c).condicao("not o.coletado").condicao(":p_corte - o.data_retencao_agendamento > cast(:p_x as int)");
-        return new ListaSql("", f.where(), f.params(), "o.data_retencao_agendamento desc",
+        // esboco telas/v4/06: da escolha mais antiga para a mais recente
+        return new ListaSql("", f.where(), f.params(), "o.data_retencao_agendamento",
                 "o.data_retencao_agendamento, :p_corte - o.data_retencao_agendamento p5_dias, "
                         + "(select min(a.disparo_em) from contato_aura a where a.ordem_id = o.id"
                         + " and a.disparo_em::date > o.data_retencao_agendamento + cast(:p_x as int)) p5_disparo");
+    }
+
+    @Override
+    public List<Coluna> colunas() {
+        return List.of(new Coluna("data_retencao_agendamento", "Escolheu a loja em", "data"), new Coluna("p5_dias", "Dias", "n"),
+                new Coluna("p5_disparo", "Novo disparo", "simnao"));
     }
 
     @Override

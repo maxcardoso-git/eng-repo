@@ -1,21 +1,23 @@
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { api, type ItemTempo, type OrdemDetalhe } from '../api/client'
-import { BarraFiltros } from '../components/BarraFiltros'
-import { Cabecalho } from '../components/Cabecalho'
-import { Carregando, Erro, Origem, SemBase } from '../components/Estados'
+import { useState } from 'react'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { api, type AcaoSugerida, type ItemTempo, type OrdemDetalhe } from '../api/client'
+import { Carregando, DeOndeVem, Erro, SemBase } from '../components/Estados'
 import { useBase } from '../contexto/Base'
 import { useDados } from '../hooks/useDados'
-import { rotuloValor, semChaves, useFiltros } from '../hooks/useFiltros'
-import { fmtDia, fmtInt, fmtPct } from '../util/formato'
+import { useFiltros } from '../hooks/useFiltros'
+import { fmtDia, fmtInt } from '../util/formato'
+import type { DeOndeVeio } from './ListaOrdens'
+import { PrepararLote, SITUACAO } from './ponto/PrepararLote'
 
-const FONTES: ItemTempo['fonte'][] = ['Base por ordem', 'Eventos', 'Aura', 'Cerca']
-const CLASSE_FONTE: Record<ItemTempo['fonte'], string> = { 'Base por ordem': 'f-base', Eventos: 'f-eventos', Aura: 'f-aura', Cerca: 'f-cerca' }
+const TIPO: Record<ItemTempo['tipo'], string> = {
+  DESCONEXAO: 'Desconexão', DESPACHO: 'Despacho', CONTATO: 'Contato', VISITA: 'Visita', COLETA: 'Coleta', SEM_REGISTRO: '',
+}
 
 /**
- * T6 | Ordem (docs/12). Linha do tempo com a fonte de cada item, perfil e potencial com as variaveis que pesaram, pontos em
- * que a ordem aparece e, na faixa de encerramento ou com ?visao=historico, o checklist do ponto 15.
- * Dado pessoal nao entra: sem telefone, e-mail, endereco ou coordenada; da Aura, so se ha telefone valido e e-mail.
- * Com ?ponto=n, "Anterior" e "Proxima" percorrem a lista daquele ponto com os mesmos filtros.
+ * Ordem (docs/15, secao 5.7; esboco telas/v4/07). Etiquetas, linha do tempo unica das tres bases (visita fora do raio em
+ * destaque; ordem em aberto termina com os dias sem registro), leitura da ordem, acao sugerida por gatilho com o botao de
+ * envio simulado, outras opcoes e as acoes registradas que ja levaram a ordem.
+ * Dado pessoal nao entra: sem telefone, e-mail, endereco ou coordenada; do e-mail, so se existe.
  */
 export function Ordem() {
   const { id = '' } = useParams()
@@ -23,162 +25,172 @@ export function Ordem() {
   const { query } = useFiltros()
   const { estado } = useBase()
   const nav = useNavigate()
-  const ponto = params.get('ponto')
-  const visao = params.get('visao')
+  const veio = useLocation().state as DeOndeVeio | null
+  const [enviar, setEnviar] = useState<AcaoSugerida | null>(null)
   const extra = new URLSearchParams()
-  if (ponto) extra.set('ponto', ponto)
-  if (visao) extra.set('visao', visao)
+  for (const k of ['ponto', 'visao']) { const v = params.get(k); if (v) extra.set(k, v) }
   const consulta = [query, extra.toString()].filter(Boolean).join('&')
-  const { dados: d, erro } = useDados(() => api.ordem(id, consulta), `${id}?${consulta}`)
+  const { dados: d, erro } = useDados(() => api.ordem(id, consulta), `${id}?${consulta}|${estado?.ultimaCargaEm ?? ''}`)
 
   if (estado?.vazia) return <SemBase />
   if (erro && !d) return <Erro mensagem={erro} titulo="Ordem não encontrada" />
   if (!d) return <Carregando linhas={9} rotulo={`Carregando a ordem ${id}`} />
 
   const o = d.ordem
-  const nv = d.navegacao
-  const pos = nv?.posicao
-  const ir = (outra: string) => nav(`/ordem/${encodeURIComponent(outra)}?${consulta}`)
-  const num = nv ? String(nv.ponto).padStart(2, '0') : ''
-  const fora = semChaves(query)
+  const l = d.leitura
+  const q = query ? `?${query}` : ''
+  const perguntar = () => {
+    const p = new URLSearchParams(query)
+    p.set('pergunta', `O que aconteceu com a ordem ${o.ordem} e por que a ação sugerida é essa?`)
+    nav(`/f${d.acoes[0]?.frente ?? 1}/agente?${p.toString()}`)
+  }
 
   return (
     <>
-      <BarraFiltros chaves={[]} opcoes={{}}
-                    dica={nv ? `Aberta a partir da lista do ponto ${num}. Anterior e próxima percorrem essa lista com os filtros acima.`
-                      : 'A ordem não depende de filtro. Os filtros acima seguem junto ao voltar.'} />
-      <Cabecalho
-        trilha={nv
-          ? <><Link to={`/ponto/${nv.ponto}?${query}`}>Ponto {num}</Link><span aria-hidden="true">/</span>
-              <Link to={`/ponto/${nv.ponto}/lista?${query}`}>Lista</Link><span aria-hidden="true">/</span>
-              <b>Ordem</b>{pos && <span className="mono">{fmtInt(pos.posicao)} de {fmtInt(pos.total)}</span>}</>
-          : <><Link to={`/${fora ? `?${fora}` : ''}`}>Início</Link><span aria-hidden="true">/</span><b>Ordem</b></>}
-        sobre="Ordem"
-        titulo={<span className="mono-titulo">{o.ordem}</span>}
-        texto={[o.cluster, rotuloSituacao(o.situacaoCliente), o.tipoDomicilio && `domicílio ${o.tipoDomicilio.toLowerCase()}`].filter(Boolean).join(' · ')}>
-        <dl className="cab-fatos">
-          <div><dt>Desconexão</dt><dd>{fmtDia(o.dataDesconexao)}</dd></div>
-          <div><dt>Idade</dt><dd>{fmtInt(o.idadeMeses)} meses · {rotuloValor('faixaIdade', o.faixaIdade ?? '')}</dd></div>
-          <div><dt>Material</dt><dd>{o.tipoMaterial ?? 'não informado'} · {fmtInt(o.equipamentos)} equip.</dd></div>
-          <div><dt>Cidade</dt><dd>{o.cidade ?? 'não informada'}{o.uf ? `, ${o.uf}` : ''}</dd></div>
-        </dl>
-        {nv && (
-          <div className="nav-ordem">
-            <button className="btn btn-o btn-p" disabled={!pos?.anterior} onClick={() => pos?.anterior && ir(pos.anterior)}>Anterior</button>
-            <button className="btn btn-p" disabled={!pos?.proxima} onClick={() => pos?.proxima && ir(pos.proxima)}>Próxima</button>
-          </div>
-        )}
-      </Cabecalho>
+      <nav className="trilha" aria-label="Caminho">
+        {veio ? (
+          <>
+            <Link to={`${veio.temaDestino}${q}`}>{veio.tema}</Link><span aria-hidden="true">/</span>
+            <Link to={veio.lista}>{veio.titulo}</Link><span aria-hidden="true">/</span>
+          </>
+        ) : <><Link to={`/${q}`}>Visão geral</Link><span aria-hidden="true">/</span></>}
+        <b>Ordem</b>
+      </nav>
+      <h1 className="or-titulo">Ordem {o.ordem}</h1>
+      <ul className="or-etiquetas" aria-label="Dados da ordem">
+        <li className="forte">{o.coletado ? `Coletada${o.dataColeta ? ` em ${fmtDia(o.dataColeta)}` : ''}` : 'Em aberto'}</li>
+        <li className="forte">{o.faseNome} · {fmtInt(o.idadeMeses)} {o.idadeMeses === 1 ? 'mês' : 'meses'}</li>
+        <li>Desconexão em {fmtDia(o.dataDesconexao)}</li>
+        <li>{o.tipo}</li>
+        {o.cidade && <li>{o.cidade}{o.uf ? `, ${o.uf}` : ''}</li>}
+        {o.domicilio && <li>{o.domicilio}</li>}
+        <li>Parceiro atual: {o.parceiroAtual ?? 'sem parceiro'}</li>
+        <li>{o.equipamento}</li>
+      </ul>
 
-      <section className="secao" style={{ marginTop: 32 }} aria-label="Resumo da ordem">
-        <div className="kpis">
-          <div className={`kpi${o.coletado ? '' : ' kpi-alerta'}`}>
-            <div className="kpi-l">Situação</div>
-            <div className="kpi-v kpi-v-texto">{o.coletado ? 'Coletada' : 'Sem coleta'}</div>
-            <div className="kpi-s">{o.coletado ? `Coleta em ${fmtDia(o.dataColeta)}${o.parceiroColeta ? `, ${o.parceiroColeta}` : ''}.`
-              : `Parceiro atual: ${o.parceiroAtual ?? 'sem parceiro'}.`}</div>
-          </div>
-          <div className="kpi">
-            <div className="kpi-l">Visitas</div>
-            <div className="kpi-v">{fmtInt(o.visitas)}</div>
-            <div className="kpi-s">{fmtInt(o.parceirosDistintos)} parceiro(s) no histórico. Inicial: {o.parceiroInicial ?? 'não informado'}.</div>
-          </div>
-          <div className="kpi">
-            <div className="kpi-l">Contatos</div>
-            <div className="kpi-v">{fmtInt(o.contatos)}</div>
-            <div className="kpi-s">{fmtInt(o.disparosAura)} disparo(s) da Aura. Modalidade: {o.canalRetencao ?? 'não informada'}.</div>
-          </div>
-          <div className="kpi">
-            <div className="kpi-l">Potencial</div>
-            <div className="kpi-v">{o.coletado ? '' : fmtPct(d.perfil.potencial)}</div>
-            <div className="kpi-s">{o.coletado ? 'Ordem coletada: sem potencial a calcular.' : textoPotencial(d)}</div>
-          </div>
-        </div>
-      </section>
-
-      <section className="secao g-lado">
+      <div className="or-grade">
         <div>
-          {d.historico && <Historico h={d.historico} />}
-          <div className="secao-cab" style={{ marginTop: d.historico ? 48 : 0 }}>
-            <div>
-              <h2>Linha do tempo</h2>
-              <p className="sub">Tudo o que as quatro fontes registram desta ordem, em ordem de data.</p>
-            </div>
-            <ul className="legenda-fontes" aria-label="Fontes">
-              {FONTES.map(f => <li key={f} className={CLASSE_FONTE[f]}>{f}</li>)}
-            </ul>
-          </div>
-          <ol className="tempo">
-            {d.linha.map((i, k) => (
-              <li key={k} className={`${CLASSE_FONTE[i.fonte]}${i.alerta ? ' alerta' : ''}`}>
-                <time className="tempo-quando">{fmtDia(i.data)}{i.hora && <span>{i.hora}</span>}</time>
-                <span className="tempo-marca" aria-hidden="true" />
-                <div className="tempo-corpo">
-                  <b>{i.titulo}</b>
-                  {i.detalhe && <p>{i.detalhe}</p>}
-                </div>
-                <span className="tempo-fonte">{i.fonte}</span>
-              </li>
-            ))}
+          <h2 className="or-h2">O que aconteceu, em ordem</h2>
+          <ol className="or-tempo">
+            {d.linha.map((i, k) => <ItemDoTempo key={k} i={i} />)}
           </ol>
-          <Origem campos={d.campos} fonte={d.fonte}
-                  regra="Datas sem hora aparecem só com o dia. Telefone, e-mail, endereço e coordenadas não são mostrados." />
+          {d.historico && <Historico h={d.historico} />}
+          <DeOndeVem campos={d.campos} fonte={d.fonte}
+                     regra="Visita da base por ordem, evento de visita e ocorrência da cerca do mesmo dia viram uma linha só, com a distância ao endereço. Disparo da Aura e evento de jornada do mesmo dia, também. Telefone, e-mail, endereço e coordenadas não são mostrados." />
         </div>
 
-        <aside className="lateral">
-          <div className="lateral-bloco">
-            <h3>Perfil e potencial</h3>
-            {d.perfil.codigo ? (
+        <aside>
+          <div className="or-leitura">
+            <h2>Leitura da ordem</h2>
+            {l.texto && <p className="or-leitura-texto">{l.texto}</p>}
+            <dl>
+              <div><dt>Comportamento</dt><dd>{l.comportamento ?? 'não classificado'}</dd></div>
+              <div><dt>Potencial observado</dt><dd>{o.coletado ? 'ordem coletada' : l.potencial.texto ?? 'sem dado'}</dd></div>
+              <div><dt>Contatos da Aura</dt><dd>{l.contatos}</dd></div>
+              <div><dt>Visitas</dt><dd>{l.visitas}</dd></div>
+              <div><dt>Parceiros</dt><dd>{l.parceiros}</dd></div>
+              <div><dt>Visitas fora do raio</dt><dd>{l.foraDoRaio}</dd></div>
+              <div><dt>E-mail disponível</dt><dd>{l.email}</dd></div>
+            </dl>
+
+            <div className="or-k">Ação sugerida para esta ordem</div>
+            {d.acoes.length === 0 && <p className="or-sem">Esta ordem não está em nenhum gatilho.</p>}
+            {d.acoes.map(a => (
+              <div key={a.numero} className="or-acao">
+                <b>{a.acao ?? a.nome}</b>
+                <p>Por quê: {a.porque}</p>
+                <p>Vem do gatilho "{a.nome}".</p>
+                {!o.coletado && (
+                  <button className="btn or-enviar" onClick={() => setEnviar(a)}>
+                    Enviar esta ordem {a.destinoRotulo ? `à ${a.destinoRotulo}` : 'ao destino'} (simulado)
+                  </button>
+                )}
+              </div>
+            ))}
+            {d.acoes.length > 0 && !o.coletado && (
+              <p className="or-nota-escura">
+                Ao clicar, abre a confirmação: o que vai, para onde e como o resultado será medido. Depois de confirmar, a ordem
+                aparece em Ações registradas.
+              </p>
+            )}
+
+            {d.registradas.length > 0 && (
               <>
-                <p className="perfil-cod"><Link to={`/f2/perfil/${encodeURIComponent(d.perfil.codigo)}${fora ? `?${fora}` : ''}`}>{d.perfil.codigo}</Link></p>
-                <p className="sub">{d.perfil.nome}</p>
-                <dl className="variaveis">
-                  {d.perfil.variaveis.map(v => (
-                    <div key={v.rotulo}><dt>{v.rotulo}</dt><dd>{v.valor}<code>{v.campo}</code></dd></div>
+                <div className="or-k">Já está em ação registrada</div>
+                <ul className="or-registradas">
+                  {d.registradas.map(r => (
+                    <li key={r.id}>
+                      <Link to={r.integracao ? `/integracoes/${r.integracao}` : '/integracoes'}>{r.situacao ?? 'Ação'}</Link>
+                      <span>
+                        {fmtDia(r.criada_em)} · {r.piloto ? (r.grupo === 'CONTROLE' ? 'grupo de controle' : 'piloto, recebe a ação') : 'sem grupo de controle'}
+                        {r.envio ? ` · ${SITUACAO[r.envio].toLowerCase()}` : ''}
+                      </span>
+                    </li>
                   ))}
-                </dl>
+                </ul>
               </>
-            ) : <p className="sub">Ordem sem perfil calculado.</p>}
-          </div>
-          <div className="lateral-bloco">
-            <h3>Em quais pontos aparece</h3>
-            {d.pontos.length === 0 && <p className="sub">Esta ordem não está na lista de nenhum ponto pronto.</p>}
-            <ul className="em-pontos">
-              {d.pontos.map(p => (
-                <li key={p.numero}>
-                  <Link to={`/ponto/${p.numero}${fora ? `?${fora}` : ''}`}><span className="mono">{String(p.numero).padStart(2, '0')}</span> {p.nome}</Link>
-                  <p>{p.motivo}</p>
-                </li>
-              ))}
+            )}
+
+            <div className="or-k">Outras opções</div>
+            <ul className="or-opcoes">
+              <li>
+                <a href={api.historicoOrdemCsv(o.ordem)} download><b>Baixar o histórico desta ordem</b></a>
+                <span>arquivo com a linha do tempo, para anexar como evidência</span>
+              </li>
+              <li>
+                <button onClick={perguntar}><b>Perguntar ao agente</b></button>
+                <span>ex.: "há outras ordens deste parceiro fora do raio{o.cidade ? ` em ${o.cidade}` : ''}?"</span>
+              </li>
             </ul>
+          </div>
+          <div className="or-notas">
+            {l.potencial.conta && <p>+ Potencial observado: {l.potencial.conta.charAt(0).toLowerCase() + l.potencial.conta.slice(1)}</p>}
+            <p>+ Telefone e endereço não aparecem nesta tela. Só a cidade e o tipo de domicílio.</p>
           </div>
         </aside>
-      </section>
+      </div>
+
+      {enviar && <PrepararLote ponto={enviar} query={query} marcadas={[o.ordem]} total={1} aoFechar={() => setEnviar(null)} />}
     </>
   )
 }
 
-function rotuloSituacao(s: string | null) {
-  if (!s) return null
-  return s.charAt(0) + s.slice(1).toLowerCase()
-}
-
-function textoPotencial(d: OrdemDetalhe) {
-  const p = d.perfil
-  if (p.potencial == null) return 'Sem base para calcular.'
-  if (p.fonte === 'TENTATIVA')
-    return `Coleta na ${p.tentativa}ª visita em ordens do mesmo perfil: ${fmtInt(p.coletadas)} de ${fmtInt(p.base)}.`
-  return `A ${p.tentativa}ª visita tem pouca base no perfil; vale a coleta do perfil: ${fmtInt(p.coletadas)} de ${fmtInt(p.base)}.`
+function ItemDoTempo({ i }: { i: ItemTempo }) {
+  if (i.tipo === 'SEM_REGISTRO')
+    return (
+      <li className="or-t destaque">
+        <span className="or-t-data">desde então</span>
+        <span />
+        <span className="or-t-txt"><b>{i.titulo}</b> {i.detalhe}</span>
+      </li>
+    )
+  const partes = i.detalhe?.split(' · ') ?? []
+  return (
+    <li className={`or-t${i.foraDoRaio ? ' destaque' : ''}`}>
+      <span className="or-t-data">{fmtDia(i.data)}</span>
+      <span className="or-t-tipo">{TIPO[i.tipo] ?? i.tipo}</span>
+      <span className="or-t-txt">
+        {i.titulo}
+        {partes.length > 0 && (
+          <small>
+            {partes.map((p, k) => (
+              <span key={k} className={p.startsWith('fora do raio') || p.startsWith('erro') ? 'rosa' : undefined}>{k > 0 ? ' · ' : ''}{p}</span>
+            ))}
+          </small>
+        )}
+      </span>
+    </li>
+  )
 }
 
 function Historico({ h }: { h: NonNullable<OrdemDetalhe['historico']> }) {
   return (
-    <div className="historico">
+    <div className="or-baixa">
       <div className="secao-cab">
         <div>
-          <h2>Histórico para o encerramento</h2>
+          <h2>Histórico para a decisão de baixa</h2>
           <p className="sub">
-            {h.naFaixa ? `Ordem sem coleta com ${h.idadeEncerramento} meses ou mais: entra no ponto 15. ` : 'Ordem fora da faixa de encerramento; o checklist é só leitura. '}
+            {h.naFaixa ? `Ordem sem coleta com ${h.idadeEncerramento} meses ou mais. ` : 'Ordem fora da faixa de baixa definitiva; o checklist é só leitura. '}
             Critério, resultado e o que foi registrado. A ferramenta não decide nem sugere baixa.
           </p>
         </div>

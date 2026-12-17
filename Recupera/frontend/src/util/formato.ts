@@ -44,3 +44,30 @@ export function faixas(limites: string, unidade?: string | null) {
   const partes = n.map((x, i) => `${i === 0 ? 0 : n[i - 1] + 1} a ${x}`)
   return `${partes.join(', ')}, ${n[n.length - 1] + 1} ou mais${unidade ? ` ${unidade}` : ''}`
 }
+
+const MINUSCULAS = new Set(['de', 'do', 'da', 'dos', 'das', 'e', 'capital', 'interior'])
+const SIGLAS = new Set(['PAP', 'CD', 'SAP', 'OPL', 'HGU', 'IPTV'])
+const ACENTOS: Record<string, string> = {
+  SAO: 'São', JOAO: 'João', UBERLANDIA: 'Uberlândia', BELEM: 'Belém', BRASILIA: 'Brasília', GOIANIA: 'Goiânia', VITORIA: 'Vitória',
+  MACEIO: 'Maceió', CUIABA: 'Cuiabá', FLORIANOPOLIS: 'Florianópolis', RIBEIRAO: 'Ribeirão', NITEROI: 'Niterói', JUNDIAI: 'Jundiaí',
+  TAUBATE: 'Taubaté', MARINGA: 'Maringá', PARANA: 'Paraná', CEARA: 'Ceará', PIAUI: 'Piauí', MARANHAO: 'Maranhão', AMAPA: 'Amapá',
+}
+
+/**
+ * Nome proprio para a tela, a partir do texto em maiusculas da base (o mesmo de Rotulos.nome no backend): "MOTTU" vira
+ * "Mottu", "(SP) SAO PAULO CAPITAL" vira "São Paulo capital", "CORREIOS PAP" vira "Correios PAP"; sigla sem vogal fica.
+ */
+export function nomeProprio(s: string | null | undefined) {
+  if (!s) return s ?? ''
+  const partes: string[] = []
+  for (const w of s.trim().replace(/^\([A-Z]{2}\)\s*/, '').split(/\s+/)) {
+    const up = w.toUpperCase()
+    const low = w.toLocaleLowerCase('pt-BR')
+    const sigla = SIGLAS.has(up) || (w.length <= 4 && up === w && !/[AEIOUÁÉÍÓÚÃÕÂÊÔ]/.test(up))
+    if (sigla) partes.push(up)
+    else if (partes.length && MINUSCULAS.has(low)) partes.push(low)
+    else if (ACENTOS[up]) partes.push(ACENTOS[up])
+    else partes.push(low.charAt(0).toUpperCase() + low.slice(1))
+  }
+  return partes.join(' ')
+}

@@ -154,6 +154,9 @@ public class Ponto09 implements AnalisePonto {
     }
 
     @Override
+    public boolean contaOrdens() { return false; }
+
+    @Override
     public Cartao cartao(Contexto c, long tamanhoLista) {
         var s = scorecard(c);
         String nota;

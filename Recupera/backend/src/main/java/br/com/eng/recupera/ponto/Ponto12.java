@@ -42,7 +42,8 @@ public class Ponto12 implements AnalisePonto {
     int janela() { return pontos.parametro("JANELA_REGULAR_MESES", 6); }
 
     /** Fim da janela regular de uma ordem: a idade passa de JANELA_REGULAR_MESES (faixa 0 a 6 com janela de 6). */
-    static final String FIM = "make_interval(months => cast(param_num('JANELA_REGULAR_MESES') as int) + 1)";
+    // subconsulta escalar: o parametro e lido uma vez por consulta, nao a cada linha
+    static final String FIM = "make_interval(months => (select cast(param_num('JANELA_REGULAR_MESES') as int)) + 1)";
 
     /** Chave das quatro dimensoes do perfil, barata de calcular em toda linha (o codigo sai uma vez por combinacao). */
     static String chave(String a) {
@@ -56,7 +57,7 @@ public class Ponto12 implements AnalisePonto {
      * Uma linha por combinacao das quatro dimensoes existente na base (k), mesmo sem ordem de referencia.
      */
     public static final String REFERENCIA = """
-        with par as (select cast(param_num('JANELA_REGULAR_MESES') as int) j, param_num('AMOSTRA_MINIMA') a),
+        with par as materialized (select cast(param_num('JANELA_REGULAR_MESES') as int) j, param_num('AMOSTRA_MINIMA') a),
         c as (
           select x.k, regexp_replace(perfil_codigo(x.sc, x.sa, x.td, x.rg, 'NENHUM'), '-[A-Z]+$', '') pf,
                  regexp_replace(perfil_nome(x.sc, x.sa, x.td, x.rg, 'NENHUM'), ', sem visita$', '') nome

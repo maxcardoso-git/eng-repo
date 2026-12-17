@@ -316,8 +316,12 @@ export type LoteMedida = {
 }
 export type Medida = { tipoBase: 'FICTICIA' | 'REAL' | null; simulavel: boolean; amostraMinima: number; ultimaCargaEm: string | null
   dataCorte: string | null; lotes: LoteMedida[]; semPiloto: number; rotuloSimulado: string; regra: string; campos: string[]; fonte: string }
-export type ItemTempo = { quando: string | null; data: string | null; hora: string | null; tipo: string; titulo: string
-  detalhe: string | null; fonte: 'Base por ordem' | 'Eventos' | 'Aura' | 'Cerca'; alerta: boolean }
+export type ItemTempo = { quando: string | null; data: string | null; hora: string | null
+  tipo: 'DESCONEXAO' | 'DESPACHO' | 'CONTATO' | 'VISITA' | 'COLETA' | 'SEM_REGISTRO'; titulo: string; detalhe: string | null
+  fonte: string | null; alerta: boolean; foraDoRaio?: boolean; dias?: number }
+export type AcaoSugerida = MetaPonto & { slug: string; acao: string | null; porque: string }
+export type AcaoRegistrada = { id: number; criada_em: string; piloto: boolean; grupo: 'ACAO' | 'CONTROLE' | null; situacao: string | null
+  integracao: number | null; sistema: string | null; envio: SituacaoLote | null; protocolo: string | null }
 export type OrdemDetalhe = Rodape & {
   ordem: {
     ordem: string; cluster: string | null; regional: string | null; uf: string | null; cidade: string | null
@@ -326,15 +330,49 @@ export type OrdemDetalhe = Rodape & {
     coletado: boolean; dataColeta: string | null; canalRetencao: string | null; statusRetencao: string | null; visitas: number | null
     contatos: number | null; disparosAura: number | null; parceiroInicial: string | null; parceiroAtual: string | null
     parceiroColeta: string | null; parceirosDistintos: number | null; devolvidoSegundoAura: boolean | null
+    tipo: string; faseNome: string; domicilio: string | null; equipamento: string
   }
   linha: ItemTempo[]
-  perfil: { codigo: string | null; nome: string | null; potencial: number | null; tentativa: number | null; base: number | null
-    coletadas: number | null; fonte: 'TENTATIVA' | 'PERFIL' | null; variaveis: { rotulo: string; valor: string; campo: string }[] }
-  pontos: { numero: number; nome: string; frente: number; motivo: string }[]
+  leitura: {
+    comportamento: string | null; comportamentoCodigo: string | null
+    potencial: { valor: number | null; fonte: string | null; tentativa: string | null; base: number | null; coletadas: number | null
+      texto: string | null; conta?: string }
+    contatos: string; visitas: string; parceiros: string; foraDoRaio: string; email: 'Sim' | 'Não'; texto: string | null; campos: string[]
+  }
+  acoes: AcaoSugerida[]
+  registradas: AcaoRegistrada[]
   historico?: { naFaixa: boolean; grupo: string | null; grupoRotulo: string | null; idadeEncerramento: number
     itens: { chave: string; rotulo: string; ok: boolean; detalhe: string }[]; divergencias: string[]; regra: string }
   navegacao?: { ponto: number; nome: string; posicao: { ordem: string; posicao: number; anterior: string | null; proxima: string | null; total: number } | null }
   campos: string[]; fonte: string
+}
+
+export type FaseVisao = { faixa: string; nome: string; meses: string; abertas: number }
+export type LinhaQuadro = { valor: string | null; rotulo: string; sub: string | null; ordens?: number; coletadas?: number; taxaColeta?: number
+  abertas: number; fases: number[] }
+export type QuadroVisao = { codigo: string; titulo: string; coluna: string; campo: string; soAbertas: boolean; linhas: LinhaQuadro[] }
+export type Situacao = { numero: number; slug: string; nome: string; frente: 1 | 2 | 3; acao: string | null; destino: string | null
+  aguarda: string | null; contaOrdens: boolean; ordens: number | null; valor?: number; unidade?: string }
+export type ResumoCarga = { ultima: string; anterior: string; linhas: { texto: string; destino: Record<string, string> }[]
+  baseInteira: boolean; regra: string }
+export type VisaoGeral = {
+  vazia: boolean; dataCorte: string | null; tipo: string | null; filtros: Record<string, string[]>
+  ordens: number; coletadas: number; abertas: number; taxaColeta: number
+  fases: FaseVisao[]; fasesRegra: string; quadros: QuadroVisao[]; situacoes: Situacao[]; situacoesTotal: number
+  resumoCarga: ResumoCarga | null; campos: string[]; fonte: string
+}
+export type Situacoes = { temas: { frente: 1 | 2 | 3; tema: string; situacoes: Situacao[] }[]; dataCorte: string | null }
+export type ColunaPropria = { chave: string; rotulo: string; tipo: 'data' | 'n' | 'simnao' | 'texto' }
+export type LinhaOrdem = { ordem: string; desconexao: string | null; cidade: string | null; uf: string | null; parceiroAtual: string | null
+  tipo: string; fase: string; faixa: string | null; idadeMeses: number | null; coletado: boolean; potencial: number | null
+  potencialFonte: 'COMPORTAMENTO' | 'AMOSTRA_PEQUENA' | 'SEM_VISITA' | null; potencialTentativa: number | null
+  extras: Record<string, unknown>; motivo: string }
+export type ListaOrdens = Rodape & {
+  titulo: string; origem: { tema: string; destino: string; bloco?: string }
+  situacao: (MetaPonto & { slug: string; acao: string | null }) | null; aguarda: string | null; recorte: Record<string, string>
+  colunas: ColunaPropria[]; total: number; resumo: { valor: number; rotulo: string }[]; linhas: LinhaOrdem[]
+  pagina: number; limite: number; ordenar: string | null; direcao: 'asc' | 'desc'; ordenacaoPadrao: string
+  regra: string; campos: string[]; fonte: string
 }
 
 export class ApiErro extends Error {
@@ -482,6 +520,11 @@ export const api = {
   simularMedida: (lote: number) => pedir<LoteMedida>('POST', `/api/medida/${lote}/simular`),
   desfazerSimulacao: (lote: number) => pedir<LoteMedida>('DELETE', `/api/medida/${lote}/simular`),
   ordem: (id: string, query: string) => get<OrdemDetalhe>(`/api/ordens/${encodeURIComponent(id)}?${query}`),
+  historicoOrdemCsv: (id: string) => `${BASE}/api/ordens/${encodeURIComponent(id)}/historico.csv`,
+  visaoGeral: (query: string) => get<VisaoGeral>(`/api/visao-geral?${query}`),
+  situacoes: (query: string) => get<Situacoes>(`/api/situacoes?${query}`),
+  ordens: (consulta: string) => get<ListaOrdens>(`/api/ordens?${consulta}`),
+  csvOrdens: (consulta: string) => `${BASE}/api/ordens?${consulta}${consulta ? '&' : ''}formato=csv`,
 
   // lote (T12), integracoes simuladas (T14), parametros e de-para (T17)
   previaLote: (n: number, query: string, pedido: PedidoLote) => pedir<PreviaLote>('POST', `/api/pontos/${n}/lote/previa?${query}`, pedido),

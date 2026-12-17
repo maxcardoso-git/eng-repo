@@ -42,8 +42,9 @@ public class Ponto08 implements AnalisePonto {
      * por ordem com duas ou mais: visitas, se coletou numa delas, a primeira visita com parceiro diferente da 1a e o
      * parceiro da 1a. Visitas: QTDE_TOT_VISITA quando a ultima visita da base esta entre elas; senao, as que tem data.
      */
+    // Parametro lido uma vez (cte materializada, subconsulta escalar): dentro do filtro, param_num rodava a cada linha.
     static final String VISITAS = """
-        with par as (select cast(param_num('JANELA_REGULAR_MESES') as int) j),
+        with par as materialized (select cast(param_num('JANELA_REGULAR_MESES') as int) j),
         v as (
           select t.ordem_id, t.numero, t.parceiro_id, t.sucesso, coalesce(o.qtde_tot_visita, 0) qtde,
                  first_value(t.parceiro_id) over w p1, min(t.numero) over w n1
@@ -70,9 +71,9 @@ public class Ponto08 implements AnalisePonto {
           where t.fonte = 'BI' and t.parceiro_id is not null and coalesce(p.tipo, '') <> 'ESPECIALIZADO'
           group by 1, 2),
         m as (select cluster, percentile_cont(0.5) within group (order by s::numeric / n) mediana
-              from t where n >= param_num('AMOSTRA_MINIMA') group by cluster)
+              from t where n >= (select param_num('AMOSTRA_MINIMA')) group by cluster)
         select t.cluster, t.parceiro_id, t.n, t.s, m.mediana from t join m on m.cluster = t.cluster
-        where t.n >= param_num('AMOSTRA_MINIMA')""";
+        where t.n >= (select param_num('AMOSTRA_MINIMA'))""";
 
     @Override
     public String regra(Contexto c) {
