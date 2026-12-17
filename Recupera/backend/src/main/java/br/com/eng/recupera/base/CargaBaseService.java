@@ -148,7 +148,7 @@ public class CargaBaseService {
         var r = new ArrayList<Map<String, Object>>();
         for (var c : jdbc.queryForList("""
             select b.id, b.dados_ate, b.tipo, b.usuario, b.criada_em, b.atualizada_em, b.ordens, b.em_aberto, b.coletadas, b.arquivos,
-                   (select count(*) from acao_lote a where a.data_corte < b.dados_ate) acoes_medidas
+                   (select count(*) from acao_lote a where a.ponto_numero is not null and a.data_corte < b.dados_ate) acoes_medidas
             from carga_base b order by b.dados_ate desc, b.id desc""")) {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("id", c.get("id"));

@@ -7,9 +7,9 @@ import br.com.eng.recupera.base.RecusaCarga;
 import br.com.eng.recupera.filtro.FiltroParams;
 import br.com.eng.recupera.importacao.Layout;
 import br.com.eng.recupera.importacao.Progresso;
-import br.com.eng.recupera.lote.LoteController;
-import br.com.eng.recupera.lote.LoteService;
-import br.com.eng.recupera.lote.MedidaService;
+import br.com.eng.recupera.lote.AcaoRegistradaService;
+import br.com.eng.recupera.lote.EnvioController;
+import br.com.eng.recupera.lote.EnvioService;
 import br.com.eng.recupera.parametro.RegraService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -54,8 +54,8 @@ class OndaCincoIT {
     @Autowired Ponto12 p12;
     @Autowired Ponto14 p14;
     @Autowired ReguaController regua;
-    @Autowired LoteController loteController;
-    @Autowired MedidaService medida;
+    @Autowired EnvioController envio;
+    @Autowired AcaoRegistradaService acoes;
     @Autowired RegraService regras;
     @Autowired AgenteService agente;
     @Autowired JdbcTemplate jdbc;
@@ -295,70 +295,19 @@ class OndaCincoIT {
         assertNull(p14.aguardando(ctx(q())));
     }
 
-    // ---------------------------------------------------------------- medida (T15)
-
-    @SuppressWarnings("unchecked")
-    Map<String, Object> loteNaMedida(long lote) {
-        return ((List<Map<String, Object>>) medida.medida().get("lotes")).stream().filter(l -> n(l.get("lote")) == lote).findFirst().orElse(null);
-    }
+    // ---------------------------------------------------------------- envio e acoes registradas (docs/15, 5.5 e 5.8)
 
     @Test
-    @SuppressWarnings("unchecked")
-    void medidaAguardaAProximaCargaESimulaSoComBaseFicticia() {
-        var r = loteController.registrar(12, q(), new LoteService.Pedido(null, true, true, "piloto da régua"), QUEM);
-        long lote = n(r.get("lote"));
-        var l = loteNaMedida(lote);
-        assertNotNull(l, "lote com piloto aparece na medida");
-        assertEquals("AGUARDANDO", l.get("situacao"));
-        assertNull(l.get("comparacao"), "sem carga posterior, nenhuma comparação");
-        assertEquals(n(r.get("ordens")), n(l.get("acao")) + n(l.get("controle")));
-        assertEquals(true, medida.medida().get("simulavel"));
-
-        var s = medida.simular(lote);
-        assertEquals("SIMULADO", s.get("situacao"));
-        var comp = (Map<String, Object>) s.get("comparacao");
-        assertEquals(true, comp.get("simulado"));
-        var acao = (Map<String, Object>) comp.get("acao");
-        var controle = (Map<String, Object>) comp.get("controle");
-        assertEquals(n(l.get("acao")), n(acao.get("ordens")));
-        assertEquals(n(l.get("controle")), n(controle.get("ordens")));
-        // a mesma semente da o mesmo desfecho
-        var de_novo = (Map<String, Object>) medida.simular(lote).get("comparacao");
-        assertEquals(acao.get("coletadas"), ((Map<String, Object>) de_novo.get("acao")).get("coletadas"));
-        assertEquals(controle.get("coletadas"), ((Map<String, Object>) de_novo.get("controle")).get("coletadas"));
-        assertEquals(MedidaService.ROTULO_SIMULADO, medida.medida().get("rotuloSimulado"));
-        assertEquals("AGUARDANDO", medida.desfazer(lote).get("situacao"));
-
-        // lote sem piloto: sem grupo de controle, nada a simular
-        var sem = loteController.registrar(14, q(), new LoteService.Pedido(null, true, false, "sem piloto"), QUEM);
-        var e = assertThrows(RecusaCarga.class, () -> medida.simular(n(sem.get("lote"))));
+    void envioComPilotoViraTarefaEAcaoAguardandoCarga() {
+        var r = envio.registrar(q(), new EnvioService.Pedido(12, null, true, "piloto da régua", null), QUEM);
+        long acao = n(r.get("acao"));
+        var d = acoes.detalhe(acao);
+        assertEquals("RECEBIDA", d.get("estado"));
+        assertTrue(((List<?>) d.get("curva")).isEmpty(), "sem carga posterior, nenhuma leitura");
+        assertEquals(n(r.get("recebem")) + n(r.get("controle")), n(d.get("recebem")) + n(d.get("controle")));
+        // a mesma lista de novo: tudo em acao aberta
+        var e = assertThrows(RecusaCarga.class, () -> envio.registrar(q(), new EnvioService.Pedido(12, null, true, "x", null), QUEM));
         assertEquals(HttpStatus.CONFLICT, e.status());
-        assertNull(loteNaMedida(n(sem.get("lote"))));
-
-        // base real: o botao nao existe e a API recusa
-        try {
-            jdbc.update("update carga set sintetica = false");
-            assertEquals(false, medida.medida().get("simulavel"));
-            var real = assertThrows(RecusaCarga.class, () -> medida.simular(lote));
-            assertEquals(HttpStatus.CONFLICT, real.status());
-        } finally {
-            jdbc.update("update carga set sintetica = true");
-        }
-
-        // carga da base por ordem depois do lote: compara os grupos pela base (nada mudou, entao ninguem coletou)
-        Timestamp antes = jdbc.queryForObject("select max(concluida_em) from carga where tipo = 'BI'", Timestamp.class);
-        try {
-            jdbc.update("update carga set concluida_em = now() + interval '1 hour' where tipo = 'BI' and concluida_em = ?", antes);
-            var depois = loteNaMedida(lote);
-            assertEquals("CARGA", depois.get("situacao"));
-            var cmp = (Map<String, Object>) depois.get("comparacao");
-            assertEquals(false, cmp.get("simulado"));
-            assertEquals(0L, n(((Map<String, Object>) cmp.get("acao")).get("coletadas")));
-            assertEquals(0L, n(((Map<String, Object>) cmp.get("controle")).get("coletadas")));
-            assertThrows(RecusaCarga.class, () -> medida.simular(lote), "com carga posterior, vale o desfecho da carga");
-        } finally {
-            jdbc.update("update carga set concluida_em = ? where tipo = 'BI' and concluida_em > now()", antes);
-        }
     }
 
     // ---------------------------------------------------------------- agente

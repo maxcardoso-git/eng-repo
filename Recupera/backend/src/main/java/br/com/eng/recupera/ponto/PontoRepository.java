@@ -94,8 +94,8 @@ public class PontoRepository {
 
     public List<Map<String, Object>> lotes(int n) {
         return jdbc.queryForList("""
-            select l.id, l.criada_em, l.usuario, l.qtd_ordens, l.piloto, l.acao, i.id integracao, i.sistema, i.situacao, i.protocolo
-            from acao_lote l left join integracao_simulada i on i.acao_lote_id = l.id
+            select l.id, l.criada_em, l.usuario, l.qtd_ordens, l.piloto, l.acao, l.id integracao, t.destino sistema, ds.nome situacao, t.protocolo
+            from acao_lote l left join destino_tarefa t on t.acao_lote_id = l.id left join destino_situacao ds on ds.codigo = t.situacao
             where l.ponto_numero = ? order by l.criada_em desc limit 20""", n);
     }
 

@@ -184,16 +184,16 @@ public class BaseService {
     }
 
     /** Acoes e o que delas decorre: so saem em "apagar tudo". As tabelas que ainda nao existirem sao ignoradas. */
-    static final List<String> ACOES = List.of("integracao_simulada", "acao_lote_ordem", "acao_lote");
+    static final List<String> ACOES = List.of("destino_tarefa", "integracao_simulada", "acao_lote_ordem", "acao_lote");
 
     /** Lotes registrados, para exportar antes de apagar. So identificadores de ordem, nunca dado pessoal. */
     public List<Map<String, Object>> lotes() {
         return jdbc.queryForList("""
             select a.id lote, a.criada_em, a.usuario, a.frente, a.ponto_numero ponto, a.acao, a.simulado, a.piloto,
-                   ao.ordem, ao.grupo, ao.aceita, ao.motivo_recusa, i.sistema, i.protocolo, i.situacao
+                   ao.ordem, ao.grupo, t.destino sistema, t.protocolo, t.situacao, t.complemento, a.encerrada_em
             from acao_lote a
             left join acao_lote_ordem ao on ao.acao_lote_id = a.id
-            left join integracao_simulada i on i.acao_lote_id = a.id
+            left join destino_tarefa t on t.acao_lote_id = a.id
             order by a.id, ao.ordem""");
     }
 

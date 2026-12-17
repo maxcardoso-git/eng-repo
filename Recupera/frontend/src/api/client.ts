@@ -182,7 +182,6 @@ export type Quadro = { id: string; titulo: string; nota: string | null; colunas:
   linhas: QuadroLinha[]; barra: string | null; barraRotulo: string | null }
 export type Lote = { id: number; criada_em: string; usuario: string; qtd_ordens: number; piloto: boolean; acao: string
   integracao: number | null; sistema: string | null; situacao: string | null; protocolo: string | null }
-export type SituacaoLote = 'ACEITO' | 'ACEITO_PARCIAL' | 'RECUSADO'
 /** Agente (T7): a resposta cita campos e fonte, diz como foi montada e leva links com os filtros da pergunta. */
 export type AguardandoAgente = { perguntas: number[]; titulo: string; texto: string }
 export type RespostaAgente = {
@@ -197,27 +196,6 @@ export type AtalhosAgente = {
 }
 export type RascunhoAgente = { texto: string; textoOrigem: string; modo: 'REGRA' | 'MODELO'; campos: string[]; quantidade: number }
 
-export type PedidoLote = { ordens?: string[]; todas: boolean; piloto: boolean; texto?: string }
-export type PreviaLote = { ponto: MetaPonto; destino: string; destinoRotulo: string; tipoTexto: string; quantidade: number; texto: string
-  textoOrigem: string; parametros: Parametro[]; amostraMinima: number; filtros: string; rotulo: string }
-export type ResultadoLote = { lote: number; integracao: number; sistema: string; sistemaRotulo: string; protocolo: string; situacao: SituacaoLote
-  mensagem: string; ordens: number; enviadas: number; aceitas: number; recusadas: number; motivos: Record<string, number>; piloto: boolean
-  grupoAcao: number | null; grupoControle: number | null; semente: string | null; csv: string; rotulo: string }
-export type LinhaIntegracao = { id: number; criado_em: string; sistema: string; situacao: SituacaoLote; protocolo: string; lote: number
-  ponto: number | null; ponto_nome: string | null; sistema_rotulo: string | null; usuario: string; piloto: boolean; ordens: number
-  aceitas: number | null; recusadas: number | null; enviadas: number | null }
-export type Integracoes = { linhas: LinhaIntegracao[]; sistemas: { codigo: string; rotulo: string }[]; pontos: { numero: number; nome: string }[]
-  rotulo: string; fonte: string }
-export type IntegracaoDetalhe = LinhaIntegracao & {
-  enviado: { ponto: number; acao: string; destino: string; quantidade: number; parametros: Record<string, number | string | null>; recorte: string
-    texto: string; piloto: boolean }
-  resposta: { protocolo: string; situacao: SituacaoLote; mensagem: string; aceitas: number; recusadas: number; motivos: Record<string, number>
-    recebidoEm: string }
-  filtros: string; semente: string | null; data_corte: string | null; texto: string | null
-  grupos: { grupo: 'ACAO' | 'CONTROLE' | 'SEM_PILOTO'; n: number; aceitas: number; recusadas: number }[]
-  ordensLista: { ordem: string; grupo: string | null; aceita: boolean | null; motivo: string | null }[]
-  csv: string; rotulo: string; fonte: string
-}
 export type SituacaoRecalculo = { ultimaAlteracao: string | null; ultimoCalculo: string | null; pendente: boolean; tarefa: Tarefa | null }
 export type ParametroLinha = { chave: string; valor: number | null; valor_texto: string | null; descricao: string | null; unidade: string | null
   usado_em: string | null; origem: 'PRELIMINAR' | 'INFORMADO_VIVO'; origem_nota: string | null; alterado_por: string | null; alterado_em: string | null
@@ -306,22 +284,33 @@ export type Curva = Rodape & {
   porParceiro?: { parceiro: string; ordens: number; semEsgotar: number | null; taxa: number | null; amostraPequena: boolean }[]
   regra?: string; campos?: string[]; fonte?: string; parametros?: Parametro[]; faltas?: string[]
 }
-export type GrupoMedida = { ordens: number; abertas: number; coletadas: number; taxa: number | null; visitas: number; contatos: number
-  visitasPorOrdem: number | null; contatosPorOrdem: number | null }
-export type LoteMedida = {
-  lote: number; ponto: number; pontoNome: string; medidaPonto: string | null; destino: string | null; criadaEm: string; usuario: string | null
-  ordens: number; dataCorte: string | null; integracao: number | null; protocolo: string | null; acao: number; controle: number
-  situacao: 'AGUARDANDO' | 'SIMULADO' | 'CARGA'; cargaEm: string | null; simuladoEm: string | null
-  comparacao?: { acao: GrupoMedida; controle: GrupoMedida; diferenca: number | null; amostraPequena: boolean; simulado: boolean }
-}
-export type Medida = { tipoBase: 'FICTICIA' | 'REAL' | null; simulavel: boolean; amostraMinima: number; ultimaCargaEm: string | null
-  dataCorte: string | null; lotes: LoteMedida[]; semPiloto: number; rotuloSimulado: string; regra: string; campos: string[]; fonte: string }
 export type ItemTempo = { quando: string | null; data: string | null; hora: string | null
   tipo: 'DESCONEXAO' | 'DESPACHO' | 'CONTATO' | 'VISITA' | 'COLETA' | 'SEM_REGISTRO'; titulo: string; detalhe: string | null
   fonte: string | null; alerta: boolean; foraDoRaio?: boolean; dias?: number }
 export type AcaoSugerida = MetaPonto & { slug: string; acao: string | null; porque: string }
 export type AcaoRegistrada = { id: number; criada_em: string; piloto: boolean; grupo: 'ACAO' | 'CONTROLE' | null; situacao: string | null
-  integracao: number | null; sistema: string | null; envio: SituacaoLote | null; protocolo: string | null }
+  integracao: number | null; sistema: string | null; envio: string | null; protocolo: string | null; complemento: string | null; baixa_em: string | null }
+export type PedidoEnvio = { situacao: number; ordens?: string[]; piloto?: boolean; texto?: string; origem?: 'LISTA' | 'ORDEM' | 'GATILHO' }
+export type PreviaEnvio = { situacao: MetaPonto; destino: string; destinoRotulo: string; quantidade: number; fora: number; enviar: number
+  avulsa: boolean; podePiloto: boolean; piloto: boolean; recebem: number; controle: number; acompanha: string; medida: string
+  medidaSituacao: string | null; texto: string; textoOrigem: string; aviso: string; rotulo: string }
+export type ResultadoEnvio = { acao: number; protocolo: string; destino: string; destinoRotulo: string; situacao: string; recebem: number
+  controle: number; fora: number; piloto: boolean; rotulo: string }
+export type TarefaDestino = { id: number | null; situacao: string | null; nome: string | null; recebidaEm: string | null; aceito: boolean | null
+  executado: boolean | null; complemento: string | null; baixaPor: string | null; baixaEm: string | null }
+export type AcaoLinha = { id: number; situacao: string; slug: string; numero: number; tema: string; protocolo: string | null; enviadaEm: string
+  dataCorte: string; usuario: string; destino: string | null; destinoRotulo: string | null; piloto: boolean; recebem: number; controle: number
+  cargasDepois: number; estado: 'ENVIADA' | 'RECEBIDA' | 'BAIXADA' | 'EM_MEDICAO' | 'ENCERRADA'; estadoNome: string; tarefa: TarefaDestino
+  sugerido?: string; texto?: string }
+export type GrupoLeitura = { ordens: number; abertas: number; coletadas: number; pct: number | null; naoEncontradas: number }
+export type LeituraCarga = { dadosAte: string; piloto?: GrupoLeitura; controle?: GrupoLeitura }
+export type AcaoDetalhe = AcaoLinha & { sugerido: string; medida: string; medidaSituacao: string | null; texto: string | null; filtros: string
+  origem: string | null; fora: number; encerradaEm: string | null; encerradaPor: string | null; curva: LeituraCarga[]; ultima: LeituraCarga | null
+  diferenca: number | null; rotulo: string }
+export type AcoesRegistradas = { faixa: { acoes: number; piloto: number; controle: number; cargasDesde: number }; acoes: AcaoLinha[]
+  cargas: (CargaBase & { pontoDePartida: boolean })[]; rotulo: string }
+export type Destinos = { destino: string; abas: { codigo: string; rotulo: string; tarefas: number; aguardando: number }[]; tarefas: AcaoLinha[]
+  situacoes: { codigo: string; nome: string; baixa: boolean }[]; rotulo: string }
 export type OrdemDetalhe = Rodape & {
   ordem: {
     ordem: string; cluster: string | null; regional: string | null; uf: string | null; cidade: string | null
@@ -497,8 +486,16 @@ export const api = {
   agente: (frente: 1 | 2 | 3, pergunta: string, query: string) =>
     pedir<RespostaAgente>('POST', `/api/f${frente}/agente?${query}`, { pergunta }),
   atalhosAgente: (frente: 1 | 2 | 3, query: string) => get<AtalhosAgente>(`/api/f${frente}/agente/atalhos?${query}`),
-  rascunhoLote: (n: number, query: string, pedido: PedidoLote) =>
-    pedir<RascunhoAgente>('POST', `/api/pontos/${n}/lote/rascunho?${query}`, pedido),
+  rascunhoEnvio: (query: string, pedido: PedidoEnvio) => pedir<RascunhoAgente>('POST', `/api/envios/rascunho?${query}`, pedido),
+  previaEnvio: (query: string, pedido: PedidoEnvio) => pedir<PreviaEnvio>('POST', `/api/envios/previa?${query}`, pedido),
+  enviar: (query: string, pedido: PedidoEnvio) => pedir<ResultadoEnvio>('POST', `/api/envios?${query}`, pedido),
+  acoesRegistradas: () => get<AcoesRegistradas>('/api/acoes-registradas'),
+  acaoRegistrada: (id: number) => get<AcaoDetalhe>(`/api/acoes-registradas/${id}`),
+  encerrarAcao: (id: number) => pedir<AcaoDetalhe>('POST', `/api/acoes-registradas/${id}/encerrar`),
+  csvAcao: (id: number) => `${BASE}/api/acoes-registradas/${id}/csv`,
+  destinos: (destino: string) => get<Destinos>(`/api/destinos?destino=${encodeURIComponent(destino)}`),
+  baixaTarefa: (id: number, b: { aceito: boolean; executado: boolean; complemento?: string }) =>
+    pedir<AcaoLinha>('POST', `/api/destinos/tarefas/${id}/baixa`, b),
   acao: (body: { frente: number; acao: string; filtros: string; ordens: string[]; observacao?: string }) =>
     pedir<{ id: number; exportacao: string }>('POST', '/api/acoes', body),
 
@@ -516,9 +513,6 @@ export const api = {
   painelF3: (query: string) => get<PainelF3>(`/api/f3/painel?${query}`),
   regua: (query: string) => get<Regua>(`/api/f3/regua?${query}`),
   curva: (query: string) => get<Curva>(`/api/f3/curva?${query}`),
-  medida: () => get<Medida>('/api/medida'),
-  simularMedida: (lote: number) => pedir<LoteMedida>('POST', `/api/medida/${lote}/simular`),
-  desfazerSimulacao: (lote: number) => pedir<LoteMedida>('DELETE', `/api/medida/${lote}/simular`),
   ordem: (id: string, query: string) => get<OrdemDetalhe>(`/api/ordens/${encodeURIComponent(id)}?${query}`),
   historicoOrdemCsv: (id: string) => `${BASE}/api/ordens/${encodeURIComponent(id)}/historico.csv`,
   visaoGeral: (query: string) => get<VisaoGeral>(`/api/visao-geral?${query}`),
@@ -527,10 +521,6 @@ export const api = {
   csvOrdens: (consulta: string) => `${BASE}/api/ordens?${consulta}${consulta ? '&' : ''}formato=csv`,
 
   // lote (T12), integracoes simuladas (T14), parametros e de-para (T17)
-  previaLote: (n: number, query: string, pedido: PedidoLote) => pedir<PreviaLote>('POST', `/api/pontos/${n}/lote/previa?${query}`, pedido),
-  registrarLote: (n: number, query: string, pedido: PedidoLote) => pedir<ResultadoLote>('POST', `/api/pontos/${n}/lote?${query}`, pedido),
-  integracoes: (query: string) => get<Integracoes>(`/api/integracoes?${query}`),
-  integracao: (id: number) => get<IntegracaoDetalhe>(`/api/integracoes/${id}`),
   parametros: () => get<ListaParametros>('/api/parametros'),
   alterarParametro: (chave: string, corpo: { valor?: number; valorTexto?: string; origem: string; nota?: string }) =>
     pedir<ListaParametros>('PUT', `/api/parametros/${encodeURIComponent(chave)}`, corpo),

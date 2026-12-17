@@ -5,7 +5,7 @@ import br.com.eng.recupera.base.CargaService;
 import br.com.eng.recupera.filtro.FiltroParams;
 import br.com.eng.recupera.importacao.Layout;
 import br.com.eng.recupera.importacao.Progresso;
-import br.com.eng.recupera.lote.LoteService;
+import br.com.eng.recupera.lote.EnvioService;
 import br.com.eng.recupera.painel.PainelController;
 import br.com.eng.recupera.ponto.*;
 import org.junit.jupiter.api.BeforeEach;
@@ -257,10 +257,10 @@ class OndaQuatroIT {
         String primeira = pontos.linhas(pontos.analise(15), ctx(q("grupo", "INCOMPLETO")), 0, 1).get(0).get("ordem").toString();
         assertTrue(at.get(0).get("pergunta").contains(primeira));
 
-        var r = agente.rascunhoLote(15, q("grupo", "DIVERGENCIA"), new LoteService.Pedido(null, true, false, null));
+        var r = agente.rascunhoLote(q("grupo", "DIVERGENCIA"), new EnvioService.Pedido(15, null, false, null, null));
         assertEquals("Rascunho do agente, montado por regra", r.get("textoOrigem"));
         String texto = (String) r.get("texto");
         assertTrue(texto.contains("Campos de origem: "), texto);
-        assertTrue(texto.contains("sem baixa"), "destino SAP: registro de evidência, sem baixa");
+        assertTrue(texto.contains("não decide nem sugere baixa"), "destino SAP: evidências, sem decidir a baixa");
     }
 }

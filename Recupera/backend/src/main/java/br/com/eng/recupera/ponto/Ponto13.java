@@ -32,7 +32,7 @@ public class Ponto13 implements AnalisePonto {
     @Override public String fonte() { return "evento, evento_despacho, ordem"; }
 
     /** Ultimo erro de despacho da ordem (data e texto), agregado uma vez, e o primeiro despacho aceito depois dele. */
-    static final String ERRO = """
+    public static final String ERRO = """
         join (
           select e.ordem_id, max(e.data_evento) ult,
                  (array_agg(coalesce(nullif(trim(d.erro), ''), 'Sem texto do erro') order by e.data_evento desc nulls last))[1] erro

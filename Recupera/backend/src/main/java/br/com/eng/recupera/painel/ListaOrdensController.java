@@ -107,7 +107,7 @@ public class ListaOrdensController {
 
     private static Map<String, String> recorteDaUrl(MultiValueMap<String, String> q) {
         Map<String, String> m = new LinkedHashMap<>();
-        for (String k : List.of("situacao", "quadro", "linha", "aberto")) if (q.getFirst(k) != null) m.put(k, q.getFirst(k));
+        for (String k : List.of("situacao", "quadro", "linha", "aberto", "acao", "grupo")) if (q.getFirst(k) != null) m.put(k, q.getFirst(k));
         return m;
     }
 
@@ -124,7 +124,27 @@ public class ListaOrdensController {
         Map<String, Object> origem = new LinkedHashMap<>();
         origem.put("tema", "Visão geral");
         origem.put("destino", "/");
-        if ("carga".equals(quadro)) {
+        String acao = q.getFirst("acao");
+        if (acao != null && !acao.isBlank()) {
+            long id;
+            try { id = Long.parseLong(acao); } catch (NumberFormatException e) { throw new RecusaCarga(HttpStatus.BAD_REQUEST, "Ação inválida."); }
+            var a = jdbc.queryForList("""
+                select l.id, l.criada_em, p.nome, t.protocolo from acao_lote l join ponto p on p.numero = l.ponto_numero
+                left join destino_tarefa t on t.acao_lote_id = l.id where l.id = :id""", Map.of("id", id));
+            if (a.isEmpty()) throw new RecusaCarga(HttpStatus.NOT_FOUND, "A ação " + id + " não existe.");
+            String g = q.getFirst("grupo");
+            String cond = "controle".equals(g) ? " and ao.grupo = 'CONTROLE'" : "piloto".equals(g) ? " and coalesce(ao.grupo, 'ACAO') = 'ACAO'" : "";
+            conds.add("exists (select 1 from acao_lote_ordem ao where ao.acao_lote_id = :p_acao and ao.ordem = o.ordem_id_bi" + cond + ")");
+            params.addValue("p_acao", id);
+            String nomeGrupo = "controle".equals(g) ? "grupo de controle" : "piloto".equals(g) ? "piloto" : "todas as ordens";
+            titulo = a.get(0).get("nome") + ", " + nomeGrupo;
+            slug = "acao_" + id + (g == null ? "" : "_" + g);
+            origem.put("tema", "Ações registradas");
+            origem.put("destino", "/acoes");
+            origem.put("bloco", a.get(0).get("protocolo") == null ? "Ações" : (String) a.get(0).get("protocolo"));
+            regra = "Ordens da ação " + (a.get(0).get("protocolo") == null ? id : a.get(0).get("protocolo")) + ", " + nomeGrupo
+                    + ". Ordens que não estão na carga em uso não aparecem na lista.";
+        } else if ("carga".equals(quadro)) {
             var cargas = jdbc.queryForList("select id, dados_ate from carga_base order by dados_ate desc, id desc limit 2", Map.of());
             if (cargas.size() < 2) throw new RecusaCarga(HttpStatus.NOT_FOUND, "Há uma carga só: não há ordens novas para comparar.");
             conds.add("not exists (select 1 from carga_ordem a where a.carga_base_id = :p_anterior and a.ordem = o.ordem_id_bi)");

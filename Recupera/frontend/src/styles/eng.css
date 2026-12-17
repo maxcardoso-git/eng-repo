@@ -1529,3 +1529,64 @@ th[aria-sort='ascending'] .th-ordem, th[aria-sort='descending'] .th-ordem { colo
   .or-t-tipo { display: none; }
   .topo-agente { padding: 0 10px; }
 }
+
+/* ---------- v4.8 etapa 3: Confirmar envio, Ações registradas, Destinos (simulado) ---------- */
+.ce-rot { display: block; font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #5E5E5E; margin-bottom: 8px; }
+.ce-blocos { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid #090909; border-bottom: 1px solid #090909; margin: 4px 0 20px; }
+.ce-blocos > div { padding: 18px 18px 20px 0; }
+.ce-blocos > div + div { padding-left: 18px; border-left: 1px solid #D9D9D9; }
+.ce-blocos b { display: block; font-size: 18px; line-height: 1.35; }
+.ce-blocos p { margin: 8px 0 0; color: #5E5E5E; font-size: 14px; }
+.ce-blocos .check-linha { margin-top: 10px; font-size: 14px; color: #5E5E5E; }
+.ce-big { font-size: 28px !important; font-weight: 300; }
+.ce-texto-cab { display: flex; align-items: baseline; gap: 16px; margin-bottom: 8px; }
+.ce-texto-cab .ce-rot { margin: 0; flex: 1; }
+.ar-cab { padding: 36px 0 8px; }
+.ar-traco { width: 48px; height: 2px; background: #C51B88; margin-bottom: 24px; }
+.ar-sobre { font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; margin: 0 0 10px; }
+.ar-cab h1 { margin: 0 0 12px; }
+.ar-cab .sub { max-width: 760px; }
+.ar-faixa { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid #090909; margin: 28px 0 12px; }
+.ar-faixa > div { padding: 20px 20px 20px 0; }
+.ar-faixa > div + div { padding-left: 20px; border-left: 1px solid #D9D9D9; }
+.ar-faixa b { display: block; font-size: 52px; font-weight: 300; line-height: 1.1; }
+.ar-faixa p { margin: 10px 0 0; color: #5E5E5E; font-size: 14px; }
+.ar-tab td { vertical-align: middle; }
+.ar-tab .nota-cel { display: block; margin-top: 2px; }
+.ar-linha { cursor: pointer; }
+.ar-linha:hover, .ar-linha.aberta { background: #F3F3F3; }
+.ar-linha.aberta td:first-child { box-shadow: inset 3px 0 0 #C51B88; }
+.ar-seta { color: #C51B88; text-align: right; width: 24px; }
+.ar-estado::before { content: ''; display: inline-block; width: 7px; height: 7px; background: #C51B88; border-radius: 50%; margin-right: 8px; vertical-align: middle; }
+.ar-estado.e-encerrada::before { background: #9B9B9B; }
+.ar-det-linha > td { padding: 0 !important; }
+.ar-det { display: grid; grid-template-columns: 1.15fr 1fr; gap: 48px; background: #090909; color: #FCFCFC; padding: 36px 40px 40px; }
+.ar-det h3 { color: #FCFCFC; margin: 0 0 6px; font-size: 22px; }
+.ar-det .sub, .ar-det .nota { color: #9B9B9B; }
+.ar-aguarda { border: 1px dashed #5E5E5E; padding: 48px 24px; text-align: center; color: #9B9B9B; margin-top: 18px; }
+.ar-graf { border: 1px solid #2B2B2B; padding: 16px; margin-top: 18px; }
+.ar-leg { display: flex; gap: 24px; font-size: 13px; margin-bottom: 8px; }
+.ar-leg span::before { content: ''; display: inline-block; width: 16px; height: 2px; margin-right: 8px; vertical-align: middle; background: #FCFCFC; }
+.ar-leg .l-c::before { background: #9B9B9B; }
+.ar-dl { margin: 18px 0 0; border-top: 1px solid #2B2B2B; }
+.ar-dl > div { display: flex; justify-content: space-between; gap: 24px; padding: 12px 0; border-bottom: 1px solid #2B2B2B; }
+.ar-dl dt { color: #9B9B9B; }
+.ar-dl dd { margin: 0; font-weight: 700; text-align: right; }
+.ar-botoes { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+.btn.btn-claro { color: #FCFCFC; border-color: #FCFCFC; background: transparent; }
+.btn.btn-claro-p { background: #FCFCFC; color: #090909; border-color: #FCFCFC; }
+.ar-texto { margin-top: 18px; color: #D9D9D9; }
+.ar-texto summary { cursor: pointer; color: #9B9B9B; }
+.ar-texto p { white-space: pre-wrap; font-size: 14px; }
+.ds-abas { display: flex; gap: 32px; border-bottom: 1px solid #D9D9D9; margin: 28px 0 0; }
+.ds-abas button { background: none; border: 0; padding: 10px 0; font: inherit; font-size: 17px; color: #5E5E5E; cursor: pointer; border-bottom: 2px solid transparent; }
+.ds-abas button.ativa { color: #090909; font-weight: 700; border-bottom-color: #C51B88; }
+.ds-form dd { text-align: left; font-weight: 400; flex: 0 0 62%; }
+.ds-form textarea { width: 100%; background: transparent; color: #FCFCFC; border: 1px solid #5E5E5E; padding: 10px; font: inherit; }
+.ds-simnao { display: inline-flex; border: 1px solid #5E5E5E; }
+.ds-simnao button { background: transparent; color: #9B9B9B; border: 0; padding: 8px 22px; font: inherit; cursor: pointer; }
+.ds-simnao button.on { background: #FCFCFC; color: #090909; font-weight: 700; }
+@media (max-width: 900px) {
+  .ce-blocos, .ar-faixa { grid-template-columns: 1fr 1fr; }
+  .ar-det { grid-template-columns: 1fr; padding: 24px; }
+}

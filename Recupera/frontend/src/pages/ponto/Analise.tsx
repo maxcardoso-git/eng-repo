@@ -12,7 +12,6 @@ import { CHAVES_F1 } from '../f1/opcoes'
 import { fmtData, fmtInt } from '../../util/formato'
 import { EscolhaPeriodo } from './EscolhaPeriodo'
 import { EmConstrucao } from '../EmConstrucao'
-import { SITUACAO } from './PrepararLote'
 
 export const CHAVES_DA_FRENTE: Record<number, Chave[]> = { 1: CHAVES_F1, 2: CHAVES_F2, 3: CHAVES_F3 }
 const PAINEL: Record<number, string> = { 1: '/f1', 2: '/f2', 3: '/f3' }
@@ -101,10 +100,10 @@ export function AnalisePonto() {
                   <tbody>
                     {d.lotes.map(l => (
                       <tr key={l.id}>
-                        <td className="mono">{l.integracao ? <Link className="lnk" to={`/integracoes/${l.integracao}`}>{l.id}</Link> : l.id}</td>
+                        <td className="mono"><Link className="lnk" to={`/acoes?acao=${l.id}`}>{l.protocolo ?? l.id}</Link></td>
                         <td>{fmtData(l.criada_em)}</td><td className="n">{fmtInt(l.qtd_ordens)}</td>
                         <td>{l.situacao
-                          ? <span className={`sit-lote sit-${l.situacao.toLowerCase()}`}>{SITUACAO[l.situacao as keyof typeof SITUACAO] ?? l.situacao}</span>
+                          ? <span className="sit-lote">{l.situacao}</span>
                           : 'registrado'}{l.piloto ? <span className="nota-cel">piloto</span> : null}</td>
                       </tr>
                     ))}

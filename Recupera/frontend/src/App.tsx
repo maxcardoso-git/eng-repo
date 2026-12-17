@@ -12,7 +12,6 @@ import { Cargas } from './pages/admin/Cargas'
 import { Regras } from './pages/admin/Regras'
 import { Cobertura } from './pages/admin/Cobertura'
 import { Apagar } from './pages/admin/Apagar'
-import { TrilhaAdmin } from './pages/admin/comum'
 import { PainelF1 } from './pages/f1/Painel'
 import { ListaF1 } from './pages/f1/Lista'
 import { RupturasF1 } from './pages/f1/Rupturas'
@@ -22,10 +21,10 @@ import { ParceirosF2 } from './pages/f2/Parceiros'
 import { PainelF3 } from './pages/f3/Painel'
 import { ReguaF3 } from './pages/f3/Regua'
 import { CurvaF3 } from './pages/f3/Curva'
-import { Medida } from './pages/Medida'
+import { AcoesRegistradas } from './pages/AcoesRegistradas'
+import { Destinos } from './pages/admin/Destinos'
 import { AnalisePonto } from './pages/ponto/Analise'
 import { Ordem } from './pages/Ordem'
-import { Integracao, Integracoes } from './pages/Integracoes'
 import { Agente } from './pages/Agente'
 import { EmConstrucao, NaoEncontrada } from './pages/EmConstrucao'
 
@@ -51,9 +50,7 @@ export default function App() {
               <Route path="administracao/regras" element={<Regras />} />
               <Route path="administracao/cobertura" element={<Cobertura />} />
               <Route path="administracao/apagar" element={<Apagar />} />
-              <Route path="administracao/destinos" element={
-                <EmConstrucao trilha={<TrilhaAdmin tela="Destinos (simulado)" />} nome="Destinos (simulado)" doc="docs/15-pacote-de-atualizacao-v4.md"
-                              tela="seção 8" texto="A caixa de entrada de cada área, dentro do próprio portal: Aura, Torre, SAP, motor de alocação e gestão de parceiros. Não há ligação com sistema nenhum." />} />
+              <Route path="administracao/destinos" element={<Destinos />} />
               <Route path="mapa" element={
                 <EmConstrucao sobre="Mapa do portal" nome="As telas e como se navega" doc="docs/15-pacote-de-atualizacao-v4.md" tela="seção 3.4"
                               texto="O mapa das telas e o fluxo de navegação, como página do próprio portal." />} />
@@ -75,9 +72,9 @@ export default function App() {
               <Route path="ponto/:n" element={<AnalisePonto />} />
               <Route path="ponto/:n/lista" element={<ListaDoPonto />} />
               <Route path="ordem/:id" element={<Ordem />} />
-              <Route path="integracoes" element={<Integracoes />} />
-              <Route path="integracoes/:id" element={<Integracao />} />
-              <Route path="medida" element={<Medida />} />
+              <Route path="acoes" element={<AcoesRegistradas />} />
+              <Route path="integracoes/*" element={<Navigate to="/acoes" replace />} />
+              <Route path="medida" element={<Navigate to="/acoes" replace />} />
               <Route path="*" element={<NaoEncontrada />} />
             </Route>
           </Route>

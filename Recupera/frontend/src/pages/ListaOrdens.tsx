@@ -6,7 +6,7 @@ import { Aguardando, Carregando, DeOndeVem, Erro, SemBase, Vazio } from '../comp
 import { useBase } from '../contexto/Base'
 import { rotuloValor, useFiltros, type Filtros } from '../hooks/useFiltros'
 import { fmtDia, fmtInt, fmtPct } from '../util/formato'
-import { PrepararLote } from './ponto/PrepararLote'
+import { ConfirmarEnvio } from '../components/ConfirmarEnvio'
 
 const POR_PAGINA = 25
 /** Chaves do recorte da lista (docs/15, secao 5.6): ficam na URL, fora dos filtros. */
@@ -199,7 +199,7 @@ export function ListaOrdens() {
       )}
       <DeOndeVem campos={r.campos} regra={r.regra} fonte={r.fonte} />
 
-      {lote && sit && <PrepararLote ponto={sit} query={query} marcadas={[]} total={r.total} aoFechar={() => setLote(false)} />}
+      {lote && sit && <ConfirmarEnvio situacao={sit} query={query} origem="LISTA" aoFechar={() => setLote(false)} />}
     </>
   )
 }

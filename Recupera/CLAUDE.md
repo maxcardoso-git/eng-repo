@@ -63,7 +63,8 @@ Para desenvolver sem a base real: `python scripts/gerar_amostra.py` gera CSVs si
 6. **Cada indicador cita seus campos.** A resposta da API traz `campos` (nomes das colunas de origem) e `fonte` (tabela).
    O agente repete isso na resposta. É assim que a Vivo audita o que a POC diz.
 7. **Sem traço longo (em-dash) em texto de interface.** Vírgula ou ponto.
-8. **Disparo é sempre simulado.** O botão se chama "Disparar (simulado)" e só grava `acao_lote`. Ver `docs/11-gatilhos-e-acoes.md`.
+8. **Envio é sempre simulado.** O botão se chama "Confirmar envio (simulado)" e só grava `acao_lote` e a tarefa em
+   `destino_tarefa` (Destinos (simulado), docs/15 seção 8). A baixa da tarefa não altera a base.
 9. **O agente produz rascunho, nunca mensagem final.** A Aura usa templates da Vivo.
 10. **Gatilhos e parâmetros são preliminares** até a Vivo validar: a tela mostra o rótulo "preliminar" e o valor do parâmetro.
 11. **Texto de interface não fala do contrato.** Sem "não oneroso", sem prazo da POC, sem data final. A base principal se

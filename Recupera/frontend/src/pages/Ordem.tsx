@@ -7,7 +7,7 @@ import { useDados } from '../hooks/useDados'
 import { useFiltros } from '../hooks/useFiltros'
 import { fmtDia, fmtInt } from '../util/formato'
 import type { DeOndeVeio } from './ListaOrdens'
-import { PrepararLote, SITUACAO } from './ponto/PrepararLote'
+import { ConfirmarEnvio } from '../components/ConfirmarEnvio'
 
 const TIPO: Record<ItemTempo['tipo'], string> = {
   DESCONEXAO: 'Desconexão', DESPACHO: 'Despacho', CONTATO: 'Contato', VISITA: 'Visita', COLETA: 'Coleta', SEM_REGISTRO: '',
@@ -120,10 +120,10 @@ export function Ordem() {
                 <ul className="or-registradas">
                   {d.registradas.map(r => (
                     <li key={r.id}>
-                      <Link to={r.integracao ? `/integracoes/${r.integracao}` : '/integracoes'}>{r.situacao ?? 'Ação'}</Link>
+                      <Link to={`/acoes?acao=${r.id}`}>{r.situacao ?? 'Ação'}</Link>
                       <span>
                         {fmtDia(r.criada_em)} · {r.piloto ? (r.grupo === 'CONTROLE' ? 'grupo de controle' : 'piloto, recebe a ação') : 'sem grupo de controle'}
-                        {r.envio ? ` · ${SITUACAO[r.envio].toLowerCase()}` : ''}
+                        {r.envio ? ` · ${r.envio.toLowerCase()}` : ''}{r.complemento ? `, ${r.complemento}` : ''}
                       </span>
                     </li>
                   ))}
@@ -150,7 +150,7 @@ export function Ordem() {
         </aside>
       </div>
 
-      {enviar && <PrepararLote ponto={enviar} query={query} marcadas={[o.ordem]} total={1} aoFechar={() => setEnviar(null)} />}
+      {enviar && <ConfirmarEnvio situacao={enviar} query={query} ordem={o.ordem} aoFechar={() => setEnviar(null)} />}
     </>
   )
 }

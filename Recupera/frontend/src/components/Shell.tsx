@@ -26,7 +26,7 @@ const MENU: { rotulo: string; para: string; dono: (caminho: string, frente: numb
   { rotulo: 'Auditoria das comunicações', para: '/f1', dono: (_, f) => f === 1 },
   { rotulo: 'Clusterização', para: '/f2', dono: (_, f) => f === 2 },
   { rotulo: 'Funeral das ordens', para: '/f3', dono: (_, f) => f === 3 },
-  { rotulo: 'Ações registradas', para: '/integracoes', dono: c => c.startsWith('/integracoes') || c.startsWith('/medida') },
+  { rotulo: 'Ações registradas', para: '/acoes', dono: c => c.startsWith('/acoes') },
 ]
 
 /**

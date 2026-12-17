@@ -1,6 +1,6 @@
 package br.com.eng.recupera.agente;
 
-import br.com.eng.recupera.lote.LoteService;
+import br.com.eng.recupera.lote.EnvioService;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.*;
 
@@ -27,9 +27,8 @@ public class AgenteController {
         return agente.atalhos(frente, q);
     }
 
-    @PostMapping("/api/pontos/{n}/lote/rascunho")
-    public Map<String, Object> rascunho(@PathVariable int n, @RequestParam MultiValueMap<String, String> q,
-                                        @RequestBody LoteService.Pedido pedido) {
-        return agente.rascunhoLote(n, q, pedido);
+    @PostMapping("/api/envios/rascunho")
+    public Map<String, Object> rascunho(@RequestParam MultiValueMap<String, String> q, @RequestBody EnvioService.Pedido pedido) {
+        return agente.rascunhoLote(q, pedido);
     }
 }

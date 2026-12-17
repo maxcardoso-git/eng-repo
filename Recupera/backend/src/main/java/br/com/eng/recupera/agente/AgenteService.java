@@ -6,7 +6,7 @@ import br.com.eng.recupera.filtro.FiltroParams;
 import br.com.eng.recupera.filtro.FiltroSql;
 import br.com.eng.recupera.indicador.IndicadorResposta;
 import br.com.eng.recupera.indicador.f1.F1Ind01OrdensSemContato;
-import br.com.eng.recupera.lote.LoteService;
+import br.com.eng.recupera.lote.EnvioService;
 import br.com.eng.recupera.painel.OrdemController;
 import br.com.eng.recupera.painel.PainelController;
 import br.com.eng.recupera.ponto.*;
@@ -63,13 +63,13 @@ public class AgenteService {
     private final PainelController painel;
     private final OrdemController ordem;
     private final RupturasController rupturas;
-    private final LoteService lotes;
+    private final EnvioService lotes;
     private final F1Ind01OrdensSemContato ind01;
     private final ModeloDeTexto modelo;
     private final int limiteSegundos;
 
     public AgenteService(NamedParameterJdbcTemplate jdbc, BaseService base, PontoService pontos, PontoRepository repo,
-                         PainelController painel, OrdemController ordem, RupturasController rupturas, LoteService lotes,
+                         PainelController painel, OrdemController ordem, RupturasController rupturas, EnvioService lotes,
                          F1Ind01OrdensSemContato ind01, ProvedorModelo provedor,
                          @Value("${recupera.agente.limite-segundos:90}") int limiteSegundos) {
         this.jdbc = jdbc; this.base = base; this.pontos = pontos; this.repo = repo; this.painel = painel; this.ordem = ordem;
@@ -784,9 +784,10 @@ public class AgenteService {
      * "Preparar com o agente" (T12, passo 3): o rascunho do lote com os numeros do ponto e os campos de origem. Nunca e
      * mensagem ao cliente; o usuario edita antes de registrar.
      */
-    public Map<String, Object> rascunhoLote(int n, MultiValueMap<String, String> q, LoteService.Pedido pedido) {
+    public Map<String, Object> rascunhoLote(MultiValueMap<String, String> q, EnvioService.Pedido pedido) {
+        int n = pedido.situacao() == null ? 0 : pedido.situacao();
         var k = consulta(q, false);
-        var previa = lotes.previa(n, k.c(), pedido);
+        var previa = lotes.previa(k.c(), pedido);
         var a = pontos.analise(n);
         var cartao = a.cartao(k.c(), pontos.contar(a, k.c()));
         var campos = repo.campos(n);
@@ -796,7 +797,7 @@ public class AgenteService {
         String texto = regra, origem = "Rascunho do agente, montado por regra", modo = "REGRA";
         if (modelo != null) {
             try {
-                String tipo = String.valueOf(previa.get("tipoTexto")), destino = String.valueOf(previa.get("destinoRotulo"));
+                String tipo = "texto que acompanha o envio", destino = String.valueOf(previa.get("destinoRotulo"));
                 String instrucao = "Reescreva o texto abaixo como " + tipo + " para " + destino + ", em até seis frases,"
                         + " mantendo todos os números, a data de corte e a lista de campos. Não escreva mensagem ao cliente.\n\n"
                         + regra;

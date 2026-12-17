@@ -425,10 +425,11 @@ public class OrdemController {
     /** Acoes registradas que levaram esta ordem: quando, situacao, grupo (piloto ou controle) e a situacao do envio. */
     private List<Map<String, Object>> registradas(String ordem) {
         return jdbc.queryForList("""
-            select l.id, l.criada_em, l.piloto, ao.grupo, pt.nome situacao, i.id integracao, i.sistema, i.situacao envio, i.protocolo
+            select l.id, l.criada_em, l.piloto, ao.grupo, pt.nome situacao, l.id integracao, t.destino sistema, ds.nome envio, t.protocolo,
+                   t.complemento, t.baixa_em
             from acao_lote_ordem ao join acao_lote l on l.id = ao.acao_lote_id
             left join ponto pt on pt.numero = l.ponto_numero
-            left join integracao_simulada i on i.acao_lote_id = l.id
+            left join destino_tarefa t on t.acao_lote_id = l.id left join destino_situacao ds on ds.codigo = t.situacao
             where ao.ordem = :ordem order by l.criada_em desc""", Map.of("ordem", ordem));
     }
 
