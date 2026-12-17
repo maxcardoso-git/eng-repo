@@ -63,7 +63,7 @@ export function CurvaF3() {
             <h2>Do regular ao especializado</h2>
             <p className="sub">A análise precisa saber quais parceiros atuam como especializados.</p>
             {d.aguardando && <div style={{ marginTop: 18 }}><Aguardando titulo={d.aguardando.titulo} pergunta={d.aguardando.pergunta} texto={d.aguardando.texto} /></div>}
-            <div className="acoes-linha"><Link className="btn btn-o" to="/parametros">Abrir o de-para de parceiros</Link></div>
+            <div className="acoes-linha"><Link className="btn btn-o" to="/administracao/regras#t-parc">Abrir a classificação dos parceiros</Link></div>
           </div>
           <div>
             <h3>Lista do ponto</h3>
@@ -75,7 +75,7 @@ export function CurvaF3() {
       )}
 
       {d && d.dePara && (d.totalTransicoes ?? 0) === 0 && rg.every(r => r.visitas === 0) && (
-        <Vazio acao={<button className="btn btn-o" onClick={limpar}>Limpar os filtros</button>} />
+        <Vazio acao={<button className="btn btn-o" onClick={() => limpar()}>Limpar os filtros</button>} />
       )}
 
       {d && d.dePara && ((d.totalTransicoes ?? 0) > 0 || rg.some(r => r.visitas > 0)) && (
@@ -161,7 +161,7 @@ export function CurvaF3() {
                   </tbody>
                 </table>
               </div>
-              <p className="sub" style={{ marginTop: 12 }}>A classificação do tipo fica no de-para de parceiros, em <Link className="lnk" to="/parametros">Parâmetros</Link>.</p>
+              <p className="sub" style={{ marginTop: 12 }}>A classificação do tipo fica em <Link className="lnk" to="/administracao/regras#t-parc">Regras e parâmetros</Link>.</p>
             </div>
             <div>
               <h3>Parâmetros usados</h3>

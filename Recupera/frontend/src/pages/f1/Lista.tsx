@@ -82,7 +82,7 @@ export function ListaF1() {
 
       <section className="secao" style={{ marginTop: 12 }}>
         {!linhas && !erro && <Carregando linhas={8} rotulo="Carregando a lista" />}
-        {linhas && linhas.length === 0 && pagina === 0 && <Vazio acao={<button className="btn btn-o" onClick={limpar}>Limpar os filtros</button>} />}
+        {linhas && linhas.length === 0 && pagina === 0 && <Vazio acao={<button className="btn btn-o" onClick={() => limpar()}>Limpar os filtros</button>} />}
         {linhas && (linhas.length > 0 || pagina > 0) && (
           <>
             <TabelaLista id={`f1:${tipo}`} colunas={colunas} linhas={linhas} total={`${fmtInt(linhas.length)} nesta página`}

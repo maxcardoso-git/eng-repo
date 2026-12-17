@@ -7,6 +7,12 @@ Três frentes sobre a mesma base de ordens de desconexão e coleta de equipament
 2. **Clusterização do churn**: quem não devolve o equipamento, agrupado por comportamento, com ação por grupo.
 3. **Funeral das ordens e baixa de ativos**: provar que tudo foi tentado antes de baixar, e avisar a tempo quando não foi (régua reversa).
 
+**Pacote v4.8 (17/12/2026).** O documento de trabalho é `docs/15-pacote-de-atualizacao-v4.md`, com os esboços em
+`docs/telas/v4/`. Ele vale sobre os docs 05 e 12 em navegação, nome de tela, texto e organização; os cálculos seguem o
+doc 12 com as correções da seção 11 do doc 15. Nenhuma tela mostra "ponto N" nem "perfil": cada situação tem nome em
+frase (seção 6) e o que era perfil é o comportamento do cliente. Cada carga fica guardada com a sua data
+(`carga_base`, `carga_ordem`); as ações registradas guardam o número da ordem e sobrevivem às cargas.
+
 **Kit v3.0 (11/12/2026).** O documento de trabalho é `docs/12-especificacao-tela-a-tela.md`; a base de desenvolvimento é `scripts/base_ficticia/` (doc 13). Onde o doc 12 divergir dos docs 04, 05, 07 e 11, vale o doc 12.
 
 **Kit v2.0 (10/12/2026).** O kit base é de 05/11; `docs/10-decisoes-posteriores-ao-kit.md` reúne o que mudou depois e
@@ -32,8 +38,10 @@ cd frontend && npm install && npm run dev # UI em http://localhost:5173
 ```
 
 Toda rota da API exige sessão. O primeiro usuário nasce de `RECUPERA_USUARIO_INICIAL` e `RECUPERA_SENHA_INICIAL`
-(só com a tabela `usuario` vazia; ver README). Carregar dados: tela **Dados** (`POST /api/base/carga/{ordem|eventos|aura|cerca}`
-e `POST /api/base/ficticia`), que confere o cabeçalho contra o layout antes de gravar (ver `docs/02-dicionario-campos.md`).
+(só com a tabela `usuario` vazia; ver README). Carregar dados: **Administração, Carregar base**
+(`POST /api/base/carga/{ordem|eventos|aura|cerca}` com `dadosAte` opcional na base por ordem, e `POST /api/base/ficticia`
+com `{data}` ou `{todas: true}`), que confere o cabeçalho contra o layout antes de gravar (ver `docs/02-dicionario-campos.md`).
+A base fictícia em sequência (31/10 a 21/11) é gerada no build da imagem; a de 30/11 fica em `scripts/base_ficticia/`.
 Testes de integração (`*IT`) não rodam no `mvn test` padrão: ver README.
 Arquivos `.xlsb` não são lidos pelo backend: converter antes com `scripts/converter_xlsb.py`.
 Para desenvolver sem a base real: `python scripts/gerar_amostra.py` gera CSVs sintéticos em `scripts/amostra/`.

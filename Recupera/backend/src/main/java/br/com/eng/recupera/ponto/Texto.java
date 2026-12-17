@@ -67,15 +67,19 @@ public final class Texto {
         };
     }
 
-    /** O potencial da ordem com a conta a vista (ponto 10). */
-    static String potencial(Map<String, Object> l, int minimo) {
-        Object p = l.get("potencial");
-        if (p == null) return "Perfil sem ordens encerradas para comparar.";
+    /**
+     * O potencial observado da ordem com a conta por extenso (docs/15, secao 5.9). Nunca "probabilidade", "score" ou "chance".
+     */
+    public static String potencial(Map<String, Object> l, int minimo) {
+        Object fonte = l.get("potencial_fonte");
+        if (fonte == null) return "Sem potencial: a ordem já foi coletada.";
+        if ("SEM_VISITA".equals(fonte)) return "Sem visita: o potencial observado vale a partir da primeira visita.";
         int k = n(l, "potencial_tentativa");
-        String conta = inteiro(l.get("potencial_coletadas")) + " de " + inteiro(l.get("potencial_base"));
-        if ("TENTATIVA".equals(l.get("potencial_fonte")))
-            return pct(p) + " de coleta na " + ordinal(k) + " em ordens do mesmo perfil (" + conta + ").";
-        return pct(p) + " de coleta no perfil (" + conta + " ordens encerradas); a " + ordinal(k)
-                + " tem menos de " + minimo + " ordens para comparar.";
+        String tentativa = switch (k) { case 2 -> "segunda"; case 3 -> "terceira"; default -> "quarta"; } + " visita";
+        String conta = "De " + inteiro(l.get("potencial_base")) + " " + plural(n(l, "potencial_base"), "ordem", "ordens")
+                + " com este comportamento que " + (n(l, "potencial_base") == 1 ? "chegou" : "chegaram") + " à " + tentativa + ", "
+                + inteiro(l.get("potencial_coletadas")) + " " + (n(l, "potencial_coletadas") == 1 ? "foi coletada" : "foram coletadas") + ".";
+        if (!"COMPORTAMENTO".equals(fonte)) return "Amostra pequena: menos de " + minimo + " ordens para comparar. " + conta;
+        return conta + (k >= 4 ? " A quarta em diante junta várias tentativas e não se compara às outras." : "");
     }
 }

@@ -73,16 +73,23 @@ public class CoberturaService {
             camposPorPonto.computeIfAbsent(rs.getInt(1), k -> new ArrayList<>()).add(c);
         });
 
+        // tipo do parceiro nao vem na base: sem especializado classificado (pela Vivo), a situacao aguarda definicao (docs/15, secao 11)
+        boolean classificados = Boolean.TRUE.equals(jdbc.queryForObject(
+                "select exists (select 1 from parceiro where tipo = 'ESPECIALIZADO' and tipo_origem <> 'PRELIMINAR')", Boolean.class));
         List<Map<String, Object>> pontos = new ArrayList<>();
-        jdbc.query("select numero, frente, nome, faltas, depende_de from ponto order by numero", rs -> {
+        jdbc.query("select numero, frente, nome, faltas, depende_de, slug from ponto where ativo order by posicao", rs -> {
             int n = rs.getInt(1);
             List<Map<String, Object>> campos = camposPorPonto.getOrDefault(n, List.of());
             long ok = campos.stream().filter(c -> "PREENCHIDO".equals(c.get("situacao"))).count();
+            boolean dependeTipo = List.of((String[]) rs.getArray(5).getArray()).contains("PARCEIRO_TIPO");
             Map<String, Object> p = new LinkedHashMap<>();
             p.put("numero", n);
+            p.put("slug", rs.getString(6));
             p.put("frente", rs.getInt(2));
             p.put("nome", rs.getString(3));
-            p.put("situacao", ok == campos.size() ? "COMPLETO" : ok == 0 ? "NAO_ESTA_NA_BASE" : "PARCIAL");
+            p.put("situacao", dependeTipo && !classificados ? "AGUARDA_VIVO"
+                    : ok == campos.size() ? "COMPLETO" : ok == 0 ? "NAO_ESTA_NA_BASE" : "PARCIAL");
+            if (dependeTipo && !classificados) p.put("aguarda", "Aguarda definição da Vivo: a classificação dos parceiros em regulares e especializados.");
             p.put("campos", campos);
             p.put("faltas", List.of((String[]) rs.getArray(4).getArray()));
             pontos.add(p);

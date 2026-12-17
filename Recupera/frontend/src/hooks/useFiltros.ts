@@ -3,27 +3,33 @@ import { useSearchParams } from 'react-router-dom'
 
 /**
  * Os filtros vivem na URL (CLAUDE.md, regra 3). Este hook e a unica porta de entrada e saida.
- * Chaves: safra, cluster, regional, uf, cidade, tipoMaterial, parceiro, situacaoCliente, jornada, perfil, faixaIdade.
- * Mesmos nomes que a API (FiltroParams). Varios valores por chave sao permitidos.
+ * Chaves: de e ate (periodo da desconexao, AAAA-MM), safra, cluster, regional, uf, cidade, tipoMaterial, parceiro,
+ * situacaoCliente, jornada, perfil, faixaIdade, comportamento. Mesmos nomes que a API (FiltroParams). Varios valores por
+ * chave sao permitidos (de e ate: um so).
  * Mais duas que so valem nas telas de um ponto: grupo (o grupo do quadro: grupo do ponto 15, dimensao do ponto 9) e
  * periodo (a janela do scorecard do ponto 9). Tambem viram chip; links para fora do ponto as deixam para tras.
  */
-export const CHAVES = ['safra', 'cluster', 'regional', 'uf', 'cidade', 'tipoMaterial', 'parceiro', 'situacaoCliente', 'jornada', 'perfil',
-  'faixaIdade', 'grupo', 'periodo'] as const
+export const CHAVES = ['de', 'ate', 'safra', 'cluster', 'regional', 'uf', 'cidade', 'tipoMaterial', 'parceiro', 'situacaoCliente', 'jornada', 'perfil',
+  'faixaIdade', 'comportamento', 'grupo', 'periodo'] as const
 export type Chave = (typeof CHAVES)[number]
 
 /** Chaves que so fazem sentido dentro de um ponto (ver acima). */
 export const CHAVES_DO_PONTO: Chave[] = ['grupo', 'periodo']
 
+/** Chaves da barra de filtros do topo (docs/15, secao 3.2): valem em todas as telas e se mantem ao trocar de tela. */
+export const CHAVES_DO_TOPO: Chave[] = ['de', 'ate', 'cluster', 'parceiro', 'situacaoCliente']
+
 export const ROTULOS: Record<Chave, string> = {
-  safra: 'Safra', cluster: 'Cluster', regional: 'Regional', uf: 'UF', cidade: 'Cidade', tipoMaterial: 'Tipo de material',
-  parceiro: 'Parceiro', situacaoCliente: 'Situação do cliente', jornada: 'Jornada', perfil: 'Perfil', faixaIdade: 'Faixa de idade',
+  de: 'Desconexão a partir de', ate: 'Desconexão até', comportamento: 'Comportamento',
+  safra: 'Safra', cluster: 'Região', regional: 'Regional', uf: 'UF', cidade: 'Cidade', tipoMaterial: 'Tipo de material',
+  parceiro: 'Parceiro', situacaoCliente: 'Tipo', jornada: 'Jornada', perfil: 'Perfil', faixaIdade: 'Fase',
   grupo: 'Grupo', periodo: 'Período',
 }
 
 /** Valores com nome legivel no chip. O valor na URL continua o codigo, igual ao da API. */
 const VALORES: Partial<Record<Chave, Record<string, string>>> = {
-  faixaIdade: { '0-6': '0 a 6 meses', '7-12': '7 a 12 meses', '13-24': '13 a 24 meses', '25+': '25 meses ou mais' },
+  faixaIdade: { '0-6': 'Recuperação interna', '7-12': 'Backlog com especializados', '13-24': 'Bloqueio e controle', '25+': 'Baixa definitiva' },
+  situacaoCliente: { ADIMPLENTE: 'Voluntária', INADIMPLENTE: 'Involuntária' },
   grupo: {
     DIVERGENCIA: 'Com divergência', INCOMPLETO: 'Histórico incompleto', COMPLETO: 'Histórico completo',
     CONTATO: 'Sem contato registrado', VISITAS: 'Menos visitas que a referência', PARCEIROS: 'Menos parceiros que a referência',
@@ -37,7 +43,8 @@ const VALORES: Partial<Record<Chave, Record<string, string>>> = {
   },
   periodo: { mes: 'Mês da data de corte', '3m': 'Últimos 3 meses', '12m': 'Últimos 12 meses' },
 }
-export const rotuloValor = (chave: Chave, valor: string) => VALORES[chave]?.[valor] ?? valor
+export const rotuloValor = (chave: Chave, valor: string) =>
+  (chave === 'de' || chave === 'ate') && /^\d{4}-\d{2}$/.test(valor) ? `${valor.slice(5)}/${valor.slice(0, 4)}` : VALORES[chave]?.[valor] ?? valor
 
 /** Tira chaves de uma query string pronta (ex.: grupo e periodo ao sair de um ponto). */
 export function semChaves(query: string, chaves: Chave[] = CHAVES_DO_PONTO) {
@@ -70,6 +77,31 @@ export function aplicarFiltro(params: URLSearchParams, chave: Chave, valor: stri
   return p
 }
 
+/** Atalhos do periodo da desconexao (docs/15, secao 3.2). */
+export type Atalho = 'mes' | '3m' | '12m' | 'ano' | 'tudo'
+export const ATALHOS: Atalho[] = ['mes', '3m', '12m', 'ano', 'tudo']
+
+const mesTexto = (t: number) => `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}`
+const mesNumero = (aaaamm: string) => Number(aaaamm.slice(0, 4)) * 12 + Number(aaaamm.slice(5, 7)) - 1
+
+/**
+ * Meses de um atalho, contados para tras a partir do mes de "Dados ate" (nao da data de hoje). "Tudo" e sem periodo.
+ * Ex.: dados ate 2026-11-30: mes = 2026-11 a 2026-11; 3m = 2026-09 a 2026-11; ano = 2026-01 a 2026-11.
+ */
+export function periodoDoAtalho(atalho: Atalho, dadosAte: string): { de?: string; ate?: string } {
+  if (atalho === 'tudo') return {}
+  const fim = mesNumero(dadosAte)
+  const voltar = atalho === 'mes' ? 0 : atalho === '3m' ? 2 : atalho === '12m' ? 11 : fim % 12
+  return { de: mesTexto(fim - voltar), ate: mesTexto(fim) }
+}
+
+/** Qual atalho corresponde ao periodo da URL; null quando o periodo foi escolhido mes a mes. */
+export function atalhoDoPeriodo(de: string | undefined, ate: string | undefined, dadosAte: string | null): Atalho | null {
+  if (!de && !ate) return 'tudo'
+  if (!dadosAte) return null
+  return ATALHOS.find(a => { const p = periodoDoAtalho(a, dadosAte); return p.de === de && p.ate === ate }) ?? null
+}
+
 export function useFiltros() {
   const [params, setParams] = useSearchParams()
 
@@ -96,9 +128,19 @@ export function useFiltros() {
     setParams(p)
   }, [params, setParams])
 
-  const limpar = useCallback(() => {
+  /** Periodo da desconexao: de e ate juntos (ausentes = sem limite daquele lado). */
+  const definirPeriodo = useCallback((de?: string, ate?: string) => {
     const p = new URLSearchParams(params)
-    for (const k of CHAVES) p.delete(k)
+    p.delete('de'); p.delete('ate')
+    if (de) p.set('de', de)
+    if (ate) p.set('ate', ate)
+    setParams(p)
+  }, [params, setParams])
+
+  /** Tira todas as chaves de filtro, ou so as pedidas (ex.: as do recorte da tela, sem tocar na barra do topo). */
+  const limpar = useCallback((chaves: readonly Chave[] = CHAVES) => {
+    const p = new URLSearchParams(params)
+    for (const k of chaves) p.delete(k)
     setParams(p)
   }, [params, setParams])
 
@@ -118,5 +160,5 @@ export function useFiltros() {
 
   const estaAtivo = useCallback((chave: Chave, valor: string) => (filtros[chave] ?? []).includes(valor), [filtros])
 
-  return { filtros, setFiltro, removerFiltro, limpar, query, ativos, estaAtivo }
+  return { filtros, setFiltro, removerFiltro, definirPeriodo, limpar, query, ativos, estaAtivo }
 }

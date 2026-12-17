@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Base ficticia da POC Recupera+ no layout recebido da Vivo. Nenhum campo novo: so os valores sao gerados.
 
-Uso:  python scripts/gerar_base_ficticia.py [--ordens 12000] [--seed 11] [--ref 2026-11-30]
+Uso:  python scripts/gerar_base_ficticia.py [--ordens 12000] [--seed 11] [--ref 2026-11-30] [--posicoes 2026-10-31,2026-11-07]
 Saida (pasta scripts/base_ficticia/), CSV com ponto e virgula e UTF-8:
   base_por_ordem.csv   97 colunas, ordem e nomes do doc 02, secao A
   eventos.csv          16 colunas do log RETORNOS_IOP (doc 02, secao B), para TODAS as ordens
@@ -70,6 +70,7 @@ def main():
     ap.add_argument("--ordens", type=int, default=12000)
     ap.add_argument("--seed", type=int, default=11)
     ap.add_argument("--ref", default="2026-11-30", help="data de corte da base")
+    ap.add_argument("--posicoes", default="", help="datas anteriores ao corte, separadas por virgula: gera a MESMA base como ela estaria em cada data (cargas em sequencia)")
     a = ap.parse_args()
     R = random.Random(a.seed)
     REF = dt.date.fromisoformat(a.ref)
@@ -80,6 +81,9 @@ def main():
     PARC_ATIPICO, CLU_ATIPICO = "MOTTU", "(RJ) RIO DE JANEIRO"   # padrao plantado do ponto 9
     qual[(CLU_ATIPICO, PARC_ATIPICO)] = 0.8
 
+    POS = sorted(dt.date.fromisoformat(x) for x in a.posicoes.split(",") if x.strip())
+    assert all(p_ < REF for p_ in POS), "as posicoes devem ser anteriores ao corte (--ref)"
+    bi_pos = {p_: [] for p_ in POS}
     bi, ev, aura, cerca = [], [], [], []
     eid = 70000000
     fone_seq = 0
@@ -111,6 +115,7 @@ def main():
         nasce_ag = (not inad) and R.random() < 0.62
         if nasce_ag:
             agendada = True
+        mud = [(desc, canal, agendada, d_escolha)]   # estado ao longo do tempo, para as cargas em sequencia
         # 2. primeira jornada Aura
         if nasce_ag:
             tem_j, atraso = R.random() < 0.80, R.randrange(0, 3)
@@ -138,6 +143,7 @@ def main():
                     jornadas.append((d_j1, "Dados de disparo validados corretamente", "ENTRAR EM CONTATO", "AURA", None))
             else:
                 d_j1 = None
+        if d_j1: mud.append((d_j1, canal, agendada, d_escolha))
 
         # 3. erro de despacho (ponto 13): trava as visitas ate o redespacho
         erro = R.random() < 0.04
@@ -169,6 +175,7 @@ def main():
                         canal, agendada = "PAP", True       # muda para porta a porta
                         inicio_visitas = max(inicio_visitas or d_re, d_re + dt.timedelta(days=2))
                         jornadas.append((d_re, "Cliente agendou coleta", "AGENDADO", "AURA", d_re + dt.timedelta(days=3)))
+                        mud.append((d_re, canal, agendada, d_escolha))
                     else:
                         jornadas.append((d_re, "Dados de disparo validados corretamente", "ENTRAR EM CONTATO", "AURA", None))
 
@@ -213,6 +220,7 @@ def main():
                         if aus_seg >= 2: p_troca += 0.10
                         if R.random() < p_troca:
                             canal, d_escolha, trocou_modal = R.choice(["LOJA", "LOJA", "CORREIOS"]), d_nj, True
+                            mud.append((d_nj, canal, agendada, d_escolha))
                             jornadas.append((d_nj, "Cliente agendou coleta", "AGENDADO", "AURA", None))
                             if R.random() < (0.72 if dom == "AP" else 0.56):
                                 dcol = d_nj + dt.timedelta(days=R.randrange(1, 12))
@@ -220,6 +228,7 @@ def main():
                             break
                         agendada = True
                         jornadas.append((d_nj, "Cliente agendou coleta", "AGENDADO", "AURA", d_nj + dt.timedelta(days=R.randrange(2, 7))))
+                        mud.append((d_nj, canal, agendada, d_escolha))
                     else:
                         jornadas.append((d_nj, "Dados de disparo validados corretamente", "ENTRAR EM CONTATO", "AURA", None))
                 if parc in PAP and realocada_em is None and R.random() < 0.28:
@@ -318,6 +327,75 @@ def main():
             row["AGING_VIS3_ULT_VIS"] = (visitas[-1][0] - visitas[2][0]).days
         bi.append([row[h] for h in HDR])
 
+        # ---------- a mesma ordem, como estaria em cada posicao anterior (cargas em sequencia) ----------
+        # Nao consome o gerador aleatorio: a base do corte (--ref) sai identica com ou sem --posicoes.
+        def dinamicos(P):
+            vis = [v for v in visitas if v[0] <= P]
+            jor = [j for j in jornadas if j[0] <= P]
+            cl = coleta if (coleta and coleta[0] <= P) else None
+            _, canal_p, ag_p, esc_p = [m for m in mud if m[0] <= P][-1]
+            red = d_redesp if (d_redesp and d_redesp <= P) else None
+            n, c_ = len(vis), cl is not None
+            dc = cl[0] if c_ else None
+            dd_ = dcd if (dcd and dcd <= P) else None
+            ret = c_ and cl[2] in ("LOJA", "CORREIOS")
+            uv = vis[-1] if vis else None
+            su = uv[2] if uv else "NÃO VISITADO"
+            pf_ = vis[-1][1][0] if vis else p0[0]
+            sa = "AGENDADO" if ag_p else "SURPRESA"
+            dua = max([j[0] for j in jor if j[1] == "Cliente agendou coleta"], default=None)
+            pz = (vis[0][0] - despacho).days <= 7 if vis else None
+            D = {
+                "DATA_COLETA": dc or NULO, "DATA_DEVOLUCAO_CD": dd_ or NULO,
+                "ANOMES_DEVOLUCAO": dd_.strftime("%Y%m") if dd_ else NULO, "ANOMES_COLETA": dc.strftime("%Y%m") if dc else NULO,
+                "STATUS_RETENCAO": "RETIDO" if ret else "NÃO RETIDO", "DATA_RETENCAO_AGENDAMENTO": esc_p or NULO,
+                "TIPO_RETENCAO": ("RETIDO - LOJA" if cl[2] == "LOJA" else "RETIDO - CORREIOS E LOJAS") if ret else "NI",
+                "CANAL_RETENCAO": canal_p, "STATUS_COLETA": "COLETADO" if c_ else "NÃO COLETADO",
+                "STATUS_VISITA": su, "STATUS_ULTIMA_VISITA": su, "PARCEIRO_FINAL": pf_, "PARCEIRO_COLETA": cl[1] if c_ else NULO,
+                "RETIDO_CORREIOS_LOJA": cl[2] if ret else NULO, "STATUS_ATEMPORAL": "RETIDO" if ret else ("COLETADO" if c_ else "NÃO COLETADO"),
+                "STATUS_COLETA_PADRAO": su,
+                "DT_ULT_OCORRENCIA": max([x for x in [despacho, dc, uv[0] if uv else None, jor[-1][0] if jor else None, red] if x]),
+                "SITUACAO_AGENDAMENTO": sa, "STATUS_VISITA_PADRAO": su, "DT_ULT_OCORRENCIA_VIS": uv[0] if uv else NULO,
+                "COLETADO": "SIM" if c_ else "NÃO", "EMPRESA_AGENDADORA": "AURA" if dua else "NI",
+                "VISITADO": "SIM" if n else "NÃO", "DATA_VISITA": uv[0] if uv else NULO,
+                "AGENDA_CUMPRIDA": row["AGENDA_CUMPRIDA"] if (ag_p and n) else "NÃO",
+                "DATA_ULT_DESP": red or despacho, "SITUACAO_AGENDAMENTO_ULT_DESP": sa,
+                "AGING_DESPACHO_COLETA": (dc - despacho).days if c_ else NULO, "AGING_COLETA_DEVOLUCAO_CD": (dd_ - dc).days if dd_ else NULO,
+                "QTDE_CONTATO_CLIENTE": len(jor), "STATUS_ALOCACAO": "RETIDO" if ret else "ALOCADO",
+                "STATUS_REALOCACAO": "REALOCADA" if pf_ != p0[0] else "NÃO REALOCADA",
+                "COBERTURA_PAP_DESPACHADO": NULO if pz is None else ("COM VISITA DENTRO DO PRAZO" if pz else "COM VISITA FORA DO PRAZO"),
+                "QTDE_VISITA": "MAIS DE 5" if n > 5 else n, "QTDE_TOT_VISITA": n,
+                "PRAZO_CUMPRIDO": "NÃO VISITADA" if pz is None else ("SIM" if pz else "NÃO"),
+                "SLA_VISITA": "NÃO VISITADA" if pz is None else ("VISITA DENTRO DO PRAZO" if pz else "FORA DO PRAZO"),
+                "PARCEIRO_ULT_AGENDAMENTO": pf_ if dua else NULO, "DATA_ULT_AGENDAMENTO": dua or NULO}
+            for q in ("1", "2", "3", "_M3"):
+                D[f"DATA_VIS{q}"] = D[f"EMPRESA_VIS{q}"] = D[f"STATUS_COLETA_VIS{q}"] = NULO
+            for q in ("AGING_DESPACHO_VIS1", "AGING_DATA_VIS1_COLETA", "AGING_VIS1_VIS2", "AGING_DESPACHO_VIS2", "AGING_VIS2_VIS3",
+                      "AGING_DESPACHO_VIS3", "AGING_VIS3_ULT_VIS"):
+                D[q] = NULO
+            for k_, (d, p, st) in enumerate(vis[:3]):
+                D[f"DATA_VIS{k_+1}"], D[f"EMPRESA_VIS{k_+1}"], D[f"STATUS_COLETA_VIS{k_+1}"] = d, p[0], st
+            if n > 3:
+                D["DATA_VIS_M3"], D["EMPRESA_VIS_M3"], D["STATUS_COLETA_VIS_M3"] = vis[-1][0], vis[-1][1][0], vis[-1][2]
+            if n >= 1:
+                D["AGING_DESPACHO_VIS1"] = (vis[0][0] - despacho).days
+                if c_: D["AGING_DATA_VIS1_COLETA"] = (dc - vis[0][0]).days
+            if n >= 2:
+                D["AGING_VIS1_VIS2"] = (vis[1][0] - vis[0][0]).days; D["AGING_DESPACHO_VIS2"] = (vis[1][0] - despacho).days
+            if n >= 3:
+                D["AGING_VIS2_VIS3"] = (vis[2][0] - vis[1][0]).days; D["AGING_DESPACHO_VIS3"] = (vis[2][0] - despacho).days
+            if n > 3:
+                D["AGING_VIS3_ULT_VIS"] = (vis[-1][0] - vis[2][0]).days
+            return D
+        if POS:
+            chk = dinamicos(REF)                      # conferencia: no corte, o recalculo tem de dar a propria linha
+            dif = [k_ for k_ in chk if str(chk[k_]) != str(row[k_])]
+            assert not dif, (oid, dif)
+            for P in POS:
+                if desc <= P and despacho <= P:
+                    rp = dict(row); rp.update(dinamicos(P))
+                    bi_pos[P].append([rp[h] for h in HDR])
+
         # ---------- eventos (todas as ordens) ----------
         def tipo_ordem(d): return "BACKLOG" if (d.year, d.month) != (desc.year, desc.month) else "ENTRANTE"
         def add(d, macro, evento, status, origem="LogOrdens", js=NULO, tdesp=NULO, hora="17:15:22.000"):
@@ -394,6 +472,23 @@ def main():
                 assert len(r) == len(hdr), (nome, len(r), len(hdr))
                 w.writerow(r)
         print(f"{nome}: {len(linhas)} linhas, {len(hdr)} colunas")
+
+    # ---------- cargas em sequencia: a mesma base, como estaria em cada posicao ----------
+    for P in POS:
+        pp = os.path.join(pasta, "cargas", P.isoformat())
+        os.makedirs(pp, exist_ok=True)
+        iso = lambda s_: dt.date.fromisoformat(str(s_)[:10])
+        br = lambda s_: dt.date(int(s_[6:10]), int(s_[3:5]), int(s_[0:2]))
+        partes = (("base_por_ordem.csv", HDR, bi_pos[P]),
+                  ("eventos.csv", HDR_EV, [r for r in ev if iso(r[4]) <= P]),
+                  ("aura.csv", HDR_AURA, [r for r in aura if iso(r[3]) <= P]),
+                  ("cerca.csv", HDR_CERCA, [r for r in cerca if br(r[8]) <= P]))
+        for nome, hdr, linhas in partes:
+            with open(os.path.join(pp, nome), "w", encoding="utf-8", newline="") as fh:
+                w = csv.writer(fh, delimiter=";")
+                w.writerow(hdr)
+                w.writerows(linhas)
+        print(f"carga {P}: " + ", ".join(f"{n_} {len(l_)}" for n_, _, l_ in partes))
 
 
 if __name__ == "__main__":

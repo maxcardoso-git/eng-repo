@@ -10,7 +10,7 @@ import br.com.eng.recupera.importacao.Progresso;
 import br.com.eng.recupera.lote.LoteController;
 import br.com.eng.recupera.lote.LoteService;
 import br.com.eng.recupera.lote.MedidaService;
-import br.com.eng.recupera.parametro.ParametroController;
+import br.com.eng.recupera.parametro.RegraService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -56,7 +56,7 @@ class OndaCincoIT {
     @Autowired ReguaController regua;
     @Autowired LoteController loteController;
     @Autowired MedidaService medida;
-    @Autowired ParametroController parametros;
+    @Autowired RegraService regras;
     @Autowired AgenteService agente;
     @Autowired JdbcTemplate jdbc;
 
@@ -66,9 +66,9 @@ class OndaCincoIT {
             for (Layout l : Layout.values()) {
                 var r = new ClassPathResource("base_ficticia/" + ARQUIVOS.get(l));
                 try (var in = r.getInputStream()) {
-                    carga.executar(l, ARQUIVOS.get(l), null, in, true, "teste", Progresso.NENHUM);
+                    carga.executar(l, ARQUIVOS.get(l), null, in, true, null, "teste", Progresso.NENHUM);
                 }
-                if (l == Layout.ORDEM) base.marcarParceirosFicticios();
+                if (l == Layout.ORDEM) jdbc.update("update parceiro set tipo = 'ESPECIALIZADO', tipo_origem = 'INFORMADO_VIVO' where nome_normalizado in ('RL', 'TOTAL EXPRESS')");
             }
         }
     }
@@ -181,12 +181,12 @@ class OndaCincoIT {
         int antes = param("REGUA_X_MESES");
         long com5 = pontos.contar(p12, ctx(q()));
         try {
-            parametros.alterar("REGUA_X_MESES", new ParametroController.Alteracao(new BigDecimal(antes - 1), null, "PRELIMINAR", null), QUEM);
+            regras.gravar(new RegraService.Mudanca("PARAMETRO", "REGUA_X_MESES", new BigDecimal(antes - 1), null, null, null, null, null, null, "teste"), QUEM.getName());
             long com4 = pontos.contar(p12, ctx(q()));
             assertTrue(com4 > com5, "com X menor, mais ordens entram na régua");
             assertEquals(listaEsperada12(antes - 1), new HashSet<>(pontos.ordensDaLista(p12, ctx(q()))));
         } finally {
-            parametros.alterar("REGUA_X_MESES", new ParametroController.Alteracao(new BigDecimal(antes), null, "PRELIMINAR", null), QUEM);
+            regras.gravar(new RegraService.Mudanca("PARAMETRO", "REGUA_X_MESES", new BigDecimal(antes), null, null, null, null, null, null, "teste"), QUEM.getName());
         }
         assertEquals(com5, pontos.contar(p12, ctx(q())));
     }
@@ -290,7 +290,7 @@ class OndaCincoIT {
             assertNotNull(analise.get("aguardando"));
             assertTrue(((List<Object>) analise.get("quadros")).isEmpty());
         } finally {
-            base.marcarParceirosFicticios();
+            jdbc.update("update parceiro set tipo = 'ESPECIALIZADO', tipo_origem = 'INFORMADO_VIVO' where nome_normalizado in ('RL', 'TOTAL EXPRESS')");
         }
         assertNull(p14.aguardando(ctx(q())));
     }

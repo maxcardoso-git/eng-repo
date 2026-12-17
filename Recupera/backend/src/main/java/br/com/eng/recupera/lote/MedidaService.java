@@ -110,7 +110,7 @@ public class MedidaService {
             select lo.grupo, count(*) ordens, count(*) filter (where not coalesce(lo.coletado_no_lote, false)) abertas,
                    count(*) filter (where not coalesce(lo.coletado_no_lote, false) and %s) coletadas,
                    coalesce(sum(%s), 0) visitas, coalesce(sum(%s), 0) contatos
-            from acao_lote_ordem lo join ordem o on o.id = lo.ordem_id
+            from acao_lote_ordem lo left join ordem o on o.ordem_id_bi = lo.ordem
             where lo.acao_lote_id = :lote and lo.grupo is not null group by 1""".formatted(col, vis, con),
                 new MapSqlParameterSource("lote", lote));
         Map<String, Object> m = new LinkedHashMap<>();
@@ -173,14 +173,14 @@ public class MedidaService {
             throw new RecusaCarga(HttpStatus.CONFLICT, "O lote " + id + " já tem carga posterior: a medida usa o desfecho dela.");
         Long semente = jdbc.queryForObject("select coalesce(semente, id) from acao_lote where id = :id", new MapSqlParameterSource("id", id), Long.class);
         var ordens = jdbc.queryForList("""
-            select lo.ordem_id, lo.grupo, coalesce(lo.aceita, false) aceita, coalesce(lo.coletado_no_lote, false) coletado,
+            select lo.ordem, lo.grupo, coalesce(lo.aceita, false) aceita, coalesce(lo.coletado_no_lote, false) coletado,
                    o.potencial, coalesce(o.canal_retencao, 'PAP') canal
-            from acao_lote_ordem lo join ordem o on o.id = lo.ordem_id where lo.acao_lote_id = :id and lo.grupo is not null""",
+            from acao_lote_ordem lo join ordem o on o.ordem_id_bi = lo.ordem where lo.acao_lote_id = :id and lo.grupo is not null""",
                 new MapSqlParameterSource("id", id));
         var linhas = new ArrayList<MapSqlParameterSource>(ordens.size());
         for (var o : ordens) {
-            long ordem = ((Number) o.get("ordem_id")).longValue();
-            var r = new Random((semente == null ? id : semente) * 31 + ordem);
+            String ordem = (String) o.get("ordem");
+            var r = new Random((semente == null ? id : semente) * 31 + ordem.hashCode());
             boolean tratada = "ACAO".equals(o.get("grupo")) && Boolean.TRUE.equals(o.get("aceita"));
             boolean coletou;
             int visitas = 0, contatos = 0;
@@ -201,7 +201,7 @@ public class MedidaService {
             linhas.add(new MapSqlParameterSource().addValue("lote", id).addValue("ordem", ordem)
                     .addValue("desfecho", "{\"coletado\":" + coletou + ",\"visitas\":" + visitas + ",\"contatos\":" + contatos + "}"));
         }
-        jdbc.batchUpdate("update acao_lote_ordem set desfecho_simulado = cast(:desfecho as jsonb) where acao_lote_id = :lote and ordem_id = :ordem",
+        jdbc.batchUpdate("update acao_lote_ordem set desfecho_simulado = cast(:desfecho as jsonb) where acao_lote_id = :lote and ordem = :ordem",
                 linhas.toArray(MapSqlParameterSource[]::new));
         jdbc.update("update acao_lote set desfecho_simulado_em = now() where id = :id", new MapSqlParameterSource("id", id));
         return linha(lote(id), repo.parametro("AMOSTRA_MINIMA", 30));

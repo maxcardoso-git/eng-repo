@@ -167,11 +167,11 @@ public class LoteService {
      */
     private Set<String> emLoteAberto(int n, List<String> ordens) {
         return new HashSet<>(jdbc.queryForList("""
-            select distinct o.ordem_id_bi from acao_lote l
-              join acao_lote_ordem lo on lo.acao_lote_id = l.id join ordem o on o.id = lo.ordem_id
+            select distinct lo.ordem from acao_lote l
+              join acao_lote_ordem lo on lo.acao_lote_id = l.id
             where l.ponto_numero = :n and lo.aceita
               and l.criada_em > coalesce((select max(concluida_em) from carga where tipo = 'BI'), '-infinity'::timestamptz)
-              and o.ordem_id_bi = any(string_to_array(:ordens, ','))""",
+              and lo.ordem = any(string_to_array(:ordens, ','))""",
                 new MapSqlParameterSource("n", n).addValue("ordens", String.join(",", ordens)), String.class));
     }
 
@@ -233,12 +233,12 @@ public class LoteService {
         for (String o : ordens) {
             var f = fatos.get(o);
             var r = porOrdem.get(o);
-            linhas.add(new MapSqlParameterSource().addValue("lote", lote).addValue("ordem", f.id()).addValue("grupo", grupo.get(o))
+            linhas.add(new MapSqlParameterSource().addValue("lote", lote).addValue("ordem", o).addValue("grupo", grupo.get(o))
                     .addValue("coletado", f.coletada()).addValue("visitas", f.visitas()).addValue("contatos", f.contatos())
                     .addValue("aceita", r == null ? null : r.aceita()).addValue("motivo", r == null ? null : r.motivo()));
         }
         jdbc.batchUpdate("""
-            insert into acao_lote_ordem (acao_lote_id, ordem_id, grupo, coletado_no_lote, visitas_no_lote, contatos_no_lote,
+            insert into acao_lote_ordem (acao_lote_id, ordem, grupo, coletado_no_lote, visitas_no_lote, contatos_no_lote,
                                          aceita, motivo_recusa)
             values (:lote, :ordem, :grupo, :coletado, :visitas, :contatos, :aceita, :motivo)""", linhas.toArray(MapSqlParameterSource[]::new));
 
@@ -311,15 +311,15 @@ public class LoteService {
     /** Linhas do CSV do lote: uma por ordem, com o grupo do piloto e a resposta do sistema simulado. */
     public List<Map<String, Object>> linhasCsv(long lote) {
         var linhas = jdbc.queryForList("""
-            select l.id lote, l.ponto_numero ponto, o.ordem_id_bi ordem, coalesce(lo.grupo, '') grupo,
+            select l.id lote, l.ponto_numero ponto, lo.ordem, coalesce(lo.grupo, '') grupo,
                    case when lo.grupo = 'CONTROLE' then 'nao' else 'sim' end enviada,
                    case when lo.aceita is null then '' when lo.aceita then 'sim' else 'nao' end aceita,
                    coalesce(lo.motivo_recusa, '') motivo_recusa, o.cluster, o.uf, o.idade_meses,
                    lo.coletado_no_lote, lo.visitas_no_lote, lo.contatos_no_lote,
                    i.sistema, i.protocolo, 'Integração simulada' integracao
-            from acao_lote l join acao_lote_ordem lo on lo.acao_lote_id = l.id join ordem o on o.id = lo.ordem_id
+            from acao_lote l join acao_lote_ordem lo on lo.acao_lote_id = l.id left join ordem o on o.ordem_id_bi = lo.ordem
               left join integracao_simulada i on i.acao_lote_id = l.id
-            where l.id = :id order by lo.grupo nulls first, o.ordem_id_bi""", new MapSqlParameterSource("id", lote));
+            where l.id = :id order by lo.grupo nulls first, lo.ordem""", new MapSqlParameterSource("id", lote));
         if (linhas.isEmpty()) throw new RecusaCarga(HttpStatus.NOT_FOUND, "O lote " + lote + " não existe.");
         return linhas;
     }

@@ -1,24 +1,27 @@
 import { useEffect, useState } from 'react'
-import { api, type CampoCobertura, type DetalheCampo, type PontoCobertura } from '../api/client'
-import { useBase } from '../contexto/Base'
-import { Cabecalho } from '../components/Cabecalho'
-import { Carregando, Erro, Origem, SemBase } from '../components/Estados'
-import { Janela } from '../components/Janela'
-import { Medidor } from '../components/Medidor'
-import { FRENTES } from '../components/Shell'
-import { fmtInt, fmtPct } from '../util/formato'
+import { api, type CampoCobertura, type DetalheCampo, type PontoCobertura } from '../../api/client'
+import { useBase } from '../../contexto/Base'
+import { Cabecalho } from '../../components/Cabecalho'
+import { Carregando, Erro, Origem, SemBase } from '../../components/Estados'
+import { Janela } from '../../components/Janela'
+import { Medidor } from '../../components/Medidor'
+import { FRENTES } from '../../components/Shell'
+import { fmtInt, fmtPct } from '../../util/formato'
+
+import { msg, TrilhaAdmin } from './comum'
 
 const SITUACAO: Record<PontoCobertura['situacao'], string> = {
   COMPLETO: 'Completo',
   PARCIAL: 'Parcial',
   NAO_ESTA_NA_BASE: 'Não está na base recebida',
+  AGUARDA_VIVO: 'Aguarda definição da Vivo',
 }
 
-const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
-
 /**
- * T16 | Cobertura dos dados (docs/12). Para cada ponto, os campos de origem que ele usa e quanto deles veio preenchido.
- * Clique no campo abre os valores distintos e os textos fora do de-para. E a tela de diagnostico da base real.
+ * Cobertura dos dados (docs/12 T16; docs/15, secao 3.3), em Administracao. Para cada situacao, com o nome da secao 6, os
+ * campos de origem que ela usa e quanto deles veio preenchido. Situacao que depende de informacao da Vivo (a classificacao
+ * dos parceiros) aparece como "aguarda definicao da Vivo". Clique no campo abre os valores distintos e os textos fora do
+ * de-para. E a tela de diagnostico da base real.
  */
 export function Cobertura() {
   const { estado } = useBase()
@@ -41,11 +44,11 @@ export function Cobertura() {
 
   return (
     <>
-      <Cabecalho sobre="Cobertura dos dados" titulo="O que cada ponto encontra na base"
-                 texto="Para cada um dos quinze pontos, os campos de origem que ele usa e quanto deles veio preenchido. Quando a base real se comportar diferente da fictícia, é aqui que aparece qual campo explica." />
+      <Cabecalho trilha={<TrilhaAdmin tela="Cobertura dos dados" />} titulo="O que cada situação encontra na base"
+                 texto="Para cada situação, os campos de origem que ela usa e quanto deles veio preenchido. Quando a base real se comportar diferente da fictícia, é aqui que aparece qual campo explica." />
 
       <dl className="cob-resumo">
-        {(['COMPLETO', 'PARCIAL', 'NAO_ESTA_NA_BASE'] as const).map(s => (
+        {(['COMPLETO', 'PARCIAL', 'NAO_ESTA_NA_BASE', 'AGUARDA_VIVO'] as const).filter(s => s !== 'AGUARDA_VIVO' || conta(s) > 0).map(s => (
           <div key={s}><dt><span className={`sit sit-${s}`}>{SITUACAO[s]}</span></dt><dd>{conta(s)}</dd></div>
         ))}
       </dl>
@@ -55,13 +58,13 @@ export function Cobertura() {
         if (!pontos.length) return null
         return (
           <section key={f.n} className="cob-frente" aria-labelledby={`t-cob-${f.n}`}>
-            <h2 id={`t-cob-${f.n}`}>{f.nome} <span>Frente {f.n} · pontos {pontos[0].numero} a {pontos[pontos.length - 1].numero}</span></h2>
+            <h2 id={`t-cob-${f.n}`}>{f.nome} <span>{pontos.length} {pontos.length === 1 ? 'situação' : 'situações'}</span></h2>
             {pontos.map(p => (
               <article key={p.numero} className="ponto">
                 <div>
-                  <span className="ponto-n">Ponto {p.numero}</span>
                   <h3>{p.nome}</h3>
                   <span className={`sit sit-${p.situacao}`}>{SITUACAO[p.situacao]}</span>
+                  {p.aguarda && <p className="ponto-faltas"><b>Aguarda definição da Vivo</b>{p.aguarda.replace(/^Aguarda definição da Vivo:\s*/, '')}</p>}
                   {p.faltas.length > 0 && (
                     <p className="ponto-faltas"><b>Não está na base recebida</b>{p.faltas.join('; ')}.</p>
                   )}
@@ -85,7 +88,7 @@ export function Cobertura() {
         )
       })}
 
-      <Origem campos={['ponto_campo (campos por ponto, doc 13)']} regra="Preenchido é valor não vazio, diferente de N/A e de NULL. Completo: todos os campos do ponto preenchidos. Parcial: parte deles. Não está na base recebida: nenhum."
+      <Origem campos={['ponto_campo (campos de cada situação, doc 13)']} regra="Preenchido é valor não vazio, diferente de N/A e de NULL. Completo: todos os campos da situação preenchidos. Parcial: parte deles. Não está na base recebida: nenhum. Aguarda definição da Vivo: depende de informação que a Vivo ainda não passou."
               fonte={dados.fonte} />
 
       {campo && <DetalheDoCampo campo={campo} aoFechar={() => setCampo(null)} />}

@@ -54,11 +54,12 @@
   <build>
     <resources>
       <resource><directory>src/main/resources</directory></resource>
-      <!-- A base ficticia (docs/13) vai dentro do jar: e o botao "Carregar a base ficticia" da tela Dados. -->
+      <!-- A base ficticia (docs/13) vai dentro do jar: e o botao "Carregar a base ficticia" da Administracao. As cargas em
+           sequencia (docs/15, secao 10) entram de scripts/base_ficticia/cargas/AAAA-MM-DD, quando o gerador as produziu. -->
       <resource>
         <directory>${project.basedir}/../scripts/base_ficticia</directory>
         <targetPath>base_ficticia</targetPath>
-        <includes><include>*.csv</include></includes>
+        <includes><include>*.csv</include><include>cargas/*/*.csv</include></includes>
       </resource>
     </resources>
     <plugins>

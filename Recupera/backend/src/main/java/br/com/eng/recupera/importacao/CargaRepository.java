@@ -41,12 +41,16 @@ public class CargaRepository {
                         .addValue("j", relatorio.json()).addValue("id", id));
     }
 
+    public void definirCargaBase(long id, long cargaBaseId) {
+        jdbc.update("update carga set carga_base_id = :b where id = :id", new MapSqlParameterSource().addValue("b", cargaBaseId).addValue("id", id));
+    }
+
     public void definirDataCorte(long id, LocalDate dataCorte) {
         jdbc.update("update carga set data_corte = :d where id = :id", new MapSqlParameterSource().addValue("d", dataCorte).addValue("id", id));
     }
 
     private static final String COLUNAS = "id, arquivo, tipo, linhas_lidas, linhas_rejeitadas, duplicados, datas_corrigidas, "
-            + "linhas_sem_ordem, fora_catalogo, relatorio::text as relatorio, iniciada_em, concluida_em, data_corte, sintetica, usuario";
+            + "linhas_sem_ordem, fora_catalogo, relatorio::text as relatorio, iniciada_em, concluida_em, data_corte, sintetica, usuario, carga_base_id";
 
     public Map<String, Object> consultar(long id) {
         return jdbc.queryForMap("select " + COLUNAS + " from carga where id = :id", Map.of("id", id));
@@ -60,6 +64,7 @@ public class CargaRepository {
     /** A carga mais recente de cada tipo de arquivo: e a "base atual" da tela Dados. */
     public List<Map<String, Object>> ultimasPorTipo() {
         return jdbc.queryForList("select distinct on (tipo) " + COLUNAS + " from carga where concluida_em is not null "
-                + "and tipo in ('BI','EVENTO','AURA','CERCA') order by tipo, concluida_em desc", Map.of());
+                + "and tipo in ('BI','EVENTO','AURA','CERCA') and carga_base_id = (select id from carga_base order by dados_ate desc, id desc limit 1) "
+                + "order by tipo, concluida_em desc", Map.of());
     }
 }

@@ -14,10 +14,10 @@ const FRASES: Record<1 | 2 | 3, string> = {
 }
 
 const ATALHOS = [
-  { para: '/cobertura', nome: 'Cobertura dos dados', texto: 'Quanto de cada campo veio preenchido, ponto a ponto.', pronto: true },
+  { para: '/administracao/cobertura', nome: 'Cobertura dos dados', texto: 'Quanto de cada campo veio preenchido, situação a situação.', pronto: true },
   { para: '/integracoes', nome: 'Integrações simuladas', texto: 'Envios e protocolos simulados, sem tocar sistema da Vivo.', pronto: true },
   { para: '/medida', nome: 'Medida', texto: 'Grupo de ação contra grupo de controle, depois de cada lote com piloto.', pronto: true },
-  { para: '/parametros', nome: 'Parâmetros e de-para', texto: 'Valores e textos que mudam o resultado, com a origem de cada um.', pronto: true },
+  { para: '/administracao/regras', nome: 'Regras e parâmetros', texto: 'Valores e textos que mudam o resultado, com a origem de cada um.', pronto: true },
 ]
 
 /** T1 | Pagina inicial (docs/12): a regua de idade, as tres frentes, o estado da base e os atalhos. */
@@ -116,7 +116,7 @@ export function Inicio() {
               <h2 id="t-base">Estado da base</h2>
               <p className="sub">{ficticia ? 'Base fictícia' : 'Base da Vivo'}, data de corte {fmtDia(estado.dataCorte)}.</p>
             </div>
-            <Link className="btn btn-o" to="/dados">Dados</Link>
+            <Link className="btn btn-o" to="/administracao/cargas">Cargas da base</Link>
           </div>
           <div className="tabela-rolo">
             <table className="t">

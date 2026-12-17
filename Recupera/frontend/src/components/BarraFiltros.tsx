@@ -1,27 +1,35 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { ROTULOS, rotuloValor, useFiltros, type Chave } from '../hooks/useFiltros'
+import { CHAVES_DO_TOPO, ROTULOS, rotuloValor, useFiltros, type Chave } from '../hooks/useFiltros'
 
 export type OpcoesFiltro = Partial<Record<Chave, string[]>>
 
+/** O periodo do topo (de, ate) substitui a safra: a caixa de safra sai; um valor que venha pela URL continua como chip. */
+const SO_NO_TOPO: Chave[] = [...CHAVES_DO_TOPO, 'safra']
+
 /**
- * Barra unica de filtros (docs/05, "Comportamento dos filtros"). Uma caixa por chave que a tela oferece, com escolha
- * multipla; chips do que esta aplicado; "Limpar". Cada escolha chama setFiltro e vai para a URL (CLAUDE.md, regra 3).
- * Sem filtro vale a base inteira, e a barra diz isso. Chaves em `unicos` (grupo, periodo) aceitam um valor so: escolher
- * outro troca o anterior, porque a API le um valor so e nenhum filtro pode ficar ignorado em silencio.
+ * Recorte adicional da tela, abaixo da barra de filtros do topo (docs/15, secao 3.2), que ja filtra periodo, regiao,
+ * parceiro e tipo. Uma caixa por chave que a tela oferece, com escolha multipla; chips do que esta aplicado aqui;
+ * "Limpar" (so as chaves desta barra). Cada escolha chama setFiltro e vai para a URL (CLAUDE.md, regra 3).
+ * Chaves em `unicos` (grupo, periodo) aceitam um valor so: escolher outro troca o anterior, porque a API le um valor so
+ * e nenhum filtro pode ficar ignorado em silencio.
  */
-export function BarraFiltros({ chaves, opcoes, dica, unicos = ['grupo', 'periodo'] }:
+export function BarraFiltros({ chaves: pedidas, opcoes, dica, unicos = ['grupo', 'periodo'] }:
   { chaves: Chave[]; opcoes: OpcoesFiltro; dica?: string; unicos?: Chave[] }) {
-  const { filtros, setFiltro, removerFiltro, limpar, ativos } = useFiltros()
+  const { filtros, setFiltro, removerFiltro, limpar: limparChaves, ativos: todos } = useFiltros()
+  const chaves = pedidas.filter(c => !SO_NO_TOPO.includes(c))
+  const ativos = todos.filter(a => !CHAVES_DO_TOPO.includes(a.chave))
+  const limpar = () => limparChaves([...new Set(ativos.map(a => a.chave))])
+  if (chaves.length === 0 && ativos.length === 0) return dica ? <p className="dica">{dica}</p> : null
   return (
     <>
-      <div className="filtros" role="region" aria-label="Filtros do recorte">
+      <div className="filtros" role="region" aria-label="Recorte desta tela">
         <span className="filtros-rot">Recorte</span>
         {chaves.map(c => (
           <Seletor key={c} chave={c} opcoes={opcoes[c] ?? []} marcados={filtros[c] ?? []}
                    alternar={v => setFiltro(c, v, unicos.includes(c) ? 'trocar' : 'somar')} limpar={() => removerFiltro(c)} />
         ))}
         <div className="chips" aria-live="polite">
-          {ativos.length === 0 && <span className="chips-vazio">Base inteira, sem filtro</span>}
+          {ativos.length === 0 && <span className="chips-vazio">Sem recorte além da barra do topo</span>}
           {ativos.map(a => (
             <button key={`${a.chave}:${a.valor}`} className="chip" onClick={() => removerFiltro(a.chave, a.valor)}
                     aria-label={`Remover filtro ${ROTULOS[a.chave]}: ${rotuloValor(a.chave, a.valor)}`}>

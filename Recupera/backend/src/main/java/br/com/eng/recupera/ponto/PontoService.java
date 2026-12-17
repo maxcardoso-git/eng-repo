@@ -30,6 +30,9 @@ public class PontoService {
 
     public boolean pronto(int n) { return pontos.containsKey(n); }
 
+    /** Situacoes ativas (docs/15, secao 6), na ordem da tela. */
+    public List<Integer> ativos() { return repo.ativos(); }
+
     public static final String COLUNAS = """
         select o.id, o.ordem_id_bi ordem, o.cluster, o.situacao_cliente, o.idade_meses, o.qtde_tot_visita visitas,
                o.qtde_contato_cliente contatos, coalesce(pf.nome_normalizado, 'SEM PARCEIRO') parceiro_atual, o.potencial,

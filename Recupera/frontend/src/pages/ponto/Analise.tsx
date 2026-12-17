@@ -125,7 +125,7 @@ export function AnalisePonto() {
           </div>
           <div>
             <h3>Parâmetros usados</h3>
-            <p className="sub">Valores preliminares até a Vivo validar. Mudam o quadro e a lista. Ficam em <Link className="lnk" to="/parametros">Parâmetros</Link>.</p>
+            <p className="sub">Valores preliminares até a Vivo validar. Mudam o quadro e a lista. Ficam em <Link className="lnk" to="/administracao/regras">Regras e parâmetros</Link>.</p>
             <Parametros itens={d.parametros} />
           </div>
         </div>

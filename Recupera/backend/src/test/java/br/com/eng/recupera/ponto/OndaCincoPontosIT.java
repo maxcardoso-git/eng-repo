@@ -7,7 +7,7 @@ import br.com.eng.recupera.filtro.FiltroParams;
 import br.com.eng.recupera.importacao.Layout;
 import br.com.eng.recupera.importacao.Progresso;
 import br.com.eng.recupera.painel.PainelController;
-import br.com.eng.recupera.parametro.ParametroController;
+import br.com.eng.recupera.parametro.RegraService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -51,7 +51,7 @@ class OndaCincoPontosIT {
     @Autowired Ponto08 p8;
     @Autowired Ponto13 p13;
     @Autowired PainelController painel;
-    @Autowired ParametroController parametros;
+    @Autowired RegraService regras;
     @Autowired AgenteService agente;
     @Autowired JdbcTemplate jdbc;
     @Autowired ObjectMapper json;
@@ -62,9 +62,9 @@ class OndaCincoPontosIT {
             for (Layout l : Layout.values()) {
                 var r = new ClassPathResource("base_ficticia/" + ARQUIVOS.get(l));
                 try (var in = r.getInputStream()) {
-                    carga.executar(l, ARQUIVOS.get(l), null, in, true, "teste", Progresso.NENHUM);
+                    carga.executar(l, ARQUIVOS.get(l), null, in, true, null, "teste", Progresso.NENHUM);
                 }
-                if (l == Layout.ORDEM) base.marcarParceirosFicticios();
+                if (l == Layout.ORDEM) jdbc.update("update parceiro set tipo = 'ESPECIALIZADO', tipo_origem = 'INFORMADO_VIVO' where nome_normalizado in ('RL', 'TOTAL EXPRESS')");
             }
         }
     }
@@ -150,10 +150,10 @@ class OndaCincoPontosIT {
         assertEquals(inad, quadros.get(0).linhas().stream().mapToLong(l -> n(l.valores().get("ordens"))).sum());
         assertEquals(4, quadros.get(0).linhas().size(), "três faixas de 3,9 e a linha sem contato");
         try {
-            parametros.alterar("P3_FAIXAS_DIAS", new ParametroController.Alteracao(null, "3,9,20", "PRELIMINAR", null), QUEM);
+            regras.gravar(new RegraService.Mudanca("PARAMETRO", "P3_FAIXAS_DIAS", null, "3,9,20", null, null, null, null, null, "teste"), QUEM.getName());
             assertEquals(5, p3.quadros(ctx(q())).get(0).linhas().size());
         } finally {
-            parametros.alterar("P3_FAIXAS_DIAS", new ParametroController.Alteracao(null, "3,9", "PRELIMINAR", null), QUEM);
+            regras.gravar(new RegraService.Mudanca("PARAMETRO", "P3_FAIXAS_DIAS", null, "3,9", null, null, null, null, null, "teste"), QUEM.getName());
         }
         // docs/13: abordar com 10 dias ou mais reduz a coleta na primeira visita
         var linhas = quadros.get(0).linhas();

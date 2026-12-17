@@ -19,6 +19,7 @@ public final class FiltroSql {
     public static FiltroSql sobre(FiltroParams f, String alias) {
         var s = new FiltroSql();
         s.safra(f.safra(), alias);
+        s.periodo(f.de(), f.ate(), alias);
         s.in(alias + ".cluster", "cluster", f.cluster());
         s.in(alias + ".regional", "regional", f.regional());
         s.in(alias + ".uf", "uf", f.uf());
@@ -32,7 +33,8 @@ public final class FiltroSql {
 
     /** Sobre a tabela ordem (ou views com perfil e faixa_idade): as chaves comuns mais perfil e faixa de idade. */
     public static FiltroSql completo(FiltroParams f, String alias) {
-        return sobre(f, alias).extra(alias + ".perfil", "perfil", f.perfil()).extra(alias + ".faixa_idade", "faixaIdade", f.faixaIdade());
+        return sobre(f, alias).extra(alias + ".perfil", "perfil", f.perfil()).extra(alias + ".faixa_idade", "faixaIdade", f.faixaIdade())
+                .extra(alias + ".comportamento", "comportamento", f.comportamento());
     }
 
     /**
@@ -68,6 +70,18 @@ public final class FiltroSql {
             i++;
         }
         condicoes.add("(" + String.join(" or ", partes) + ")");
+    }
+
+    /** Periodo da desconexao por mes (de e ate inclusive), sobre safra_mes: vale na tabela ordem e nas views agg_*. */
+    private void periodo(String de, String ate, String alias) {
+        if (de != null) {
+            condicoes.add(alias + ".safra_mes >= :periodoDe");
+            params.addValue("periodoDe", LocalDate.parse(de + "-01"));
+        }
+        if (ate != null) {
+            condicoes.add(alias + ".safra_mes <= :periodoAte");
+            params.addValue("periodoAte", LocalDate.parse(ate + "-01"));
+        }
     }
 
     public String where() { return condicoes.isEmpty() ? "true" : String.join(" and ", condicoes); }

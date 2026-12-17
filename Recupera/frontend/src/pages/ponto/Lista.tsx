@@ -99,7 +99,7 @@ export function ListaPonto() {
       {erro && <div style={{ marginTop: 24 }}><Erro mensagem={erro} /></div>}
 
       <section className="secao" style={{ marginTop: 12 }}>
-        {r.total === 0 && <Vazio acao={<button className="btn btn-o" onClick={limpar}>Limpar os filtros</button>} />}
+        {r.total === 0 && <Vazio acao={<button className="btn btn-o" onClick={() => limpar()}>Limpar os filtros</button>} />}
         {r.total > 0 && (
           <>
             <TabelaLista id={`ponto:${n}`} colunas={colunas} linhas={linhas} total={`${fmtInt(r.total)} (${fmtInt(linhas.length)} nesta página)`}

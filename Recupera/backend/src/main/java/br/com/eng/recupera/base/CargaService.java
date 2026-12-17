@@ -39,21 +39,19 @@ public class CargaService {
     private final CoberturaService cobertura;
     private final RecalculoService recalculo;
     private final AgregacaoService agregacao;
+    private final CargaBaseService cargasBase;
 
     public CargaService(List<Importador> importadores, PlatformTransactionManager tm, CargaRepository cargas, BaseService base,
-                        CoberturaService cobertura, RecalculoService recalculo, AgregacaoService agregacao) {
+                        CoberturaService cobertura, RecalculoService recalculo, AgregacaoService agregacao, CargaBaseService cargasBase) {
         importadores.forEach(i -> this.importadores.put(i.layout(), i));
         this.tx = new TransactionTemplate(tm);
         this.cargas = cargas; this.base = base; this.cobertura = cobertura; this.recalculo = recalculo; this.agregacao = agregacao;
+        this.cargasBase = cargasBase;
     }
 
-    /** Recusa a carga antes de comecar: fora de ordem, tipo de base diferente do atual ou cabecalho divergente. */
+    /** Recusa a carga antes de comecar: fora de ordem, tipo de base diferente das cargas guardadas ou cabecalho divergente. */
     public void validar(Layout layout, boolean sintetica, List<String> cabecalho) {
-        if (layout != Layout.ORDEM && !base.temOrdens())
-            throw new RecusaCarga(HttpStatus.CONFLICT, "Carregue a base por ordem antes de " + layout.rotulo().toLowerCase() + ".");
-        String tipo = base.tipoBase();
-        if (tipo != null && BaseService.FICTICIA.equals(tipo) != sintetica)
-            throw new RecusaCarga(HttpStatus.CONFLICT, "Apague a base atual antes de carregar uma base de outro tipo.");
+        cargasBase.validar(layout, sintetica);
         var d = layout.conferir(cabecalho);
         if (!d.vazia())
             throw new RecusaCarga(HttpStatus.UNPROCESSABLE_ENTITY, "O cabeçalho do arquivo não confere com o layout de "
@@ -62,13 +60,27 @@ public class CargaService {
 
     /**
      * Grava o arquivo. `arquivoEmDisco` permite abrir XLSX sem copiar para a memoria; pode ser null para CSV.
-     * @return id da carga
+     * A base por ordem abre uma carga nova (docs/15, secao 7) e substitui a base anterior; `dadosAte` e a data de
+     * referencia informada no envio (nula: a maior data encontrada no arquivo). Os outros arquivos entram na carga em uso.
+     * @return id da carga do arquivo
      */
     public long executar(Layout layout, String nomeArquivo, Path arquivoEmDisco, InputStream in, boolean sintetica,
-                         String usuario, Progresso progresso) {
+                         LocalDate dadosAte, String usuario, Progresso progresso) {
+        return executar(layout, nomeArquivo, arquivoEmDisco, in, sintetica, dadosAte, usuario, progresso, true);
+    }
+
+    /**
+     * Igual ao anterior; com `recalcular` falso o arquivo so e gravado. Serve para quem envia os quatro arquivos de uma
+     * vez (base ficticia): o recalculo, as agregacoes e a fotografia da carga rodam uma vez, no ultimo arquivo.
+     */
+    public long executar(Layout layout, String nomeArquivo, Path arquivoEmDisco, InputStream in, boolean sintetica,
+                         LocalDate dadosAte, String usuario, Progresso progresso, boolean recalcular) {
         Importador importador = importadores.get(layout);
         Long id = tx.execute(status -> {
+            cargasBase.validar(layout, sintetica);
+            long baseId = layout == Layout.ORDEM ? cargasBase.abrir(sintetica, usuario) : cargasBase.anexar(layout);
             long cargaId = cargas.abrir(nomeArquivo, layout.tipoCarga(), sintetica, null, usuario);
+            cargas.definirCargaBase(cargaId, baseId);
             var relatorio = new RelatorioCarga();
             Importador.Resultado res;
             try (Planilha p = arquivoEmDisco != null ? Planilha.abrir(nomeArquivo, arquivoEmDisco, in) : Planilha.abrir(nomeArquivo, in)) {
@@ -79,17 +91,24 @@ public class CargaService {
             }
             if (res.linhas() == 0) throw new RecusaCarga(HttpStatus.UNPROCESSABLE_ENTITY, "O arquivo não tem linhas depois do cabeçalho.");
 
-            LocalDate corte = layout == Layout.ORDEM ? base.calcularDataCorte() : base.dataCorte();
+            if (layout == Layout.ORDEM) cargasBase.confirmar(baseId, dadosAte != null ? dadosAte : base.calcularDataCorte());
+            LocalDate corte = cargasBase.dadosAte(baseId);
             cargas.definirDataCorte(cargaId, corte);
             cobertura.gravar(cargaId, layout, res.linhas(), res.preenchidos());
 
-            progresso.fase("RECALCULANDO");
-            recalculo.recalcular(corte);
+            if (recalcular) {
+                progresso.fase("RECALCULANDO");
+                recalculo.recalcular(corte);
+            }
             recalculo.foraDeCatalogo(cargaId, layout, relatorio);
             cargas.fechar(cargaId, res.linhas(), relatorio.rejeitadas(), res.duplicados(), res.datasCorrigidas(), res.semOrdem(), relatorio);
 
-            progresso.fase("AGREGANDO");
-            agregacao.refresh();
+            if (recalcular) {
+                progresso.fase("AGREGANDO");
+                agregacao.refresh();
+                progresso.fase("FOTOGRAFANDO");
+                cargasBase.fotografar(baseId);
+            }
             return cargaId;
         });
         log.info("carga {} ({}) concluida por {}", id, layout, usuario);

@@ -31,8 +31,8 @@ export function SemBase() {
       <span className="estado-marca" aria-hidden="true" />
       <div>
         <h3>Nenhuma base carregada</h3>
-        <p>As análises aparecem depois que a base por ordem é carregada. Em Dados, carregue os arquivos da Vivo ou a base fictícia.</p>
-        <Link className="btn" to="/dados">Ir para Dados</Link>
+        <p>As análises aparecem depois que a base por ordem é carregada. Em Administração, carregue os arquivos da Vivo ou a base fictícia.</p>
+        <Link className="btn" to="/administracao/carregar">Carregar base</Link>
       </div>
     </div>
   )

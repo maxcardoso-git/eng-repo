@@ -40,7 +40,7 @@ class ImportacaoIT {
 
     @BeforeEach
     void limpar() {
-        if (base.temOrdens() || base.tipoBase() != null) base.apagar("teste");
+        if (base.temOrdens() || base.tipoBase() != null) base.apagar("teste", BaseService.Escopo.TUDO);
     }
 
     /** Monta um CSV com o cabecalho completo do layout; colunas nao informadas vao como "NULL" (como a Vivo manda). */
@@ -53,7 +53,7 @@ class ImportacaoIT {
 
     long carregar(Layout layout, String conteudo, boolean sintetica) {
         return carga.executar(layout, layout.caminho() + ".csv", null,
-                new ByteArrayInputStream(conteudo.getBytes(StandardCharsets.UTF_8)), sintetica, "teste", Progresso.NENHUM);
+                new ByteArrayInputStream(conteudo.getBytes(StandardCharsets.UTF_8)), sintetica, null, "teste", Progresso.NENHUM);
     }
 
     static final List<Map<String, String>> ORDENS = List.of(
@@ -137,7 +137,7 @@ class ImportacaoIT {
 
         // Apagar: tudo some, de-para, parametro e o registro da limpeza ficam
         int limpezas = conta("limpeza_base");
-        base.apagar("teste");
+        base.apagar("teste", BaseService.Escopo.TUDO);
         assertEquals(0, conta("ordem"));
         assertEquals(0, conta("carga"));
         assertEquals(0, conta("parceiro"));

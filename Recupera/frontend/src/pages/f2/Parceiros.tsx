@@ -79,7 +79,7 @@ function RealocacaoF2() {
       {!d && <Carregando linhas={8} rotulo="Carregando a realocação" />}
       {d && carregando && <div className="recarregando" aria-live="polite">Atualizando com os filtros</div>}
       {d && (d.quadros ?? []).every(qd => qd.linhas.every(l => !Number(l.valores.ordens))) && (
-        <Vazio acao={<button className="btn btn-o" onClick={limpar}>Limpar os filtros</button>} />
+        <Vazio acao={<button className="btn btn-o" onClick={() => limpar()}>Limpar os filtros</button>} />
       )}
       {d && (d.quadros ?? []).some(qd => qd.linhas.some(l => Number(l.valores.ordens) > 0)) && (
         <>
@@ -154,7 +154,7 @@ function ScorecardF2() {
         <EscolhaPeriodo />
       </section>
 
-      {linhas.length === 0 && <Vazio acao={<button className="btn btn-o" onClick={limpar}>Limpar os filtros</button>} />}
+      {linhas.length === 0 && <Vazio acao={<button className="btn btn-o" onClick={() => limpar()}>Limpar os filtros</button>} />}
       {linhas.length > 0 && (
         <>
           <section className="secao">

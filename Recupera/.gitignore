@@ -32,6 +32,9 @@ dados-reais/
 *.xlsb
 *.xlsx
 
+# Cargas em sequencia da base ficticia: o gerador produz (docs/15, secao 10); o build da imagem tambem
+scripts/base_ficticia/cargas/
+
 # Python
 __pycache__/
 *.pyc

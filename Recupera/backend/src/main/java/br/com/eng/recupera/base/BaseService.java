@@ -37,22 +37,19 @@ public class BaseService {
         this.jdbc = jdbc; this.cargas = cargas; this.agregacao = agregacao;
     }
 
-    /** FICTICIA, REAL, ou null sem base. Se houver mistura (cargas antigas), vale REAL: o cuidado maior. */
+    /** FICTICIA, REAL, ou null sem carga. Ficticia e real nunca se misturam (docs/15, secao 7). */
     public String tipoBase() {
-        Map<String, Object> r = jdbc.queryForMap(
-                "select count(*) n, bool_and(sintetica) todas from carga where concluida_em is not null");
-        if (((Number) r.get("n")).longValue() == 0) return null;
-        return Boolean.TRUE.equals(r.get("todas")) ? FICTICIA : REAL;
+        var l = jdbc.queryForList("select distinct tipo from carga_base", String.class);
+        return l.isEmpty() ? null : l.contains(REAL) ? REAL : FICTICIA;
     }
 
     public boolean temOrdens() {
         return Boolean.TRUE.equals(jdbc.queryForObject("select exists (select 1 from ordem)", Boolean.class));
     }
 
-    /** Data de corte da base: a da ultima carga da base por ordem. */
+    /** Data de referencia da carga em uso ("Dados ate"): a da carga mais recente. */
     public LocalDate dataCorte() {
-        List<Date> d = jdbc.queryForList("select data_corte from carga where tipo = 'BI' and concluida_em is not null "
-                + "and data_corte is not null order by concluida_em desc limit 1", Date.class);
+        List<Date> d = jdbc.queryForList("select dados_ate from carga_base order by dados_ate desc, id desc limit 1", Date.class);
         return d.isEmpty() ? null : d.get(0).toLocalDate();
     }
 
@@ -77,7 +74,8 @@ public class BaseService {
         m.put("eventos", conta("evento"));
         m.put("contatosAura", conta("contato_aura"));
         m.put("ocorrenciasCerca", conta("ocorrencia_toolbox"));
-        m.put("cargas", conta("carga"));
+        m.put("cargas", conta("carga_base"));
+        m.put("arquivos", conta("carga"));
         m.put("lotes", conta("acao_lote"));
         m.put("integracoes", conta("integracao_simulada"));
         return m;
@@ -95,6 +93,7 @@ public class BaseService {
         m.put("vazia", tipo == null);
         m.put("tipo", tipo);
         m.put("dataCorte", dataCorte());
+        m.put("cargas", conta("carga_base"));
         Map<String, Object> ultima = cargas.ultima();
         m.put("ultimaCargaEm", ultima.get("concluida_em"));
         m.put("ordens", conta("ordem"));
@@ -143,50 +142,59 @@ public class BaseService {
         return m;
     }
 
+    /** O que apagar (docs/15, secao 7): so as cargas, guardando as acoes registradas, ou tudo, inclusive as acoes. */
+    public enum Escopo { CARGAS, TUDO }
+
     /**
-     * Apaga toda a base numa transacao (tela T2). Preserva usuario, parametro, de-para, ponto e o proprio registro de
-     * limpezas. Parceiros criados pelas cargas saem junto; os informados pela Vivo ficam.
+     * Apaga numa transacao. CARGAS: as cargas e a base (tabelas de trabalho, fotografias, arquivos); as acoes ficam e passam a
+     * ser medidas contra as proximas cargas. TUDO: tambem acoes, integracoes e tarefas dos destinos. Ficam sempre usuario,
+     * parametro e seu historico, de-para, situacoes e o registro de limpezas.
      */
     @Transactional
-    public Map<String, Object> apagar(String usuario) {
+    public Map<String, Object> apagar(String usuario, Escopo escopo) {
         String tipo = tipoBase();
-        if (tipo == null && !temOrdens()) throw new RecusaCarga(HttpStatus.CONFLICT, "Nenhuma base carregada. Não há o que apagar.");
+        boolean temAcoes = conta("acao_lote") > 0;
+        if (tipo == null && !temOrdens() && (escopo == Escopo.CARGAS || !temAcoes))
+            throw new RecusaCarga(HttpStatus.CONFLICT, "Nenhuma base carregada. Não há o que apagar.");
         Map<String, Long> antes = contagens();
-        jdbc.execute("""
-            truncate table integracao_simulada, acao_lote_ordem, acao_lote, contato_aura, ocorrencia_toolbox,
-              evento_despacho, evento, tentativa, ordem_opl, ordem_contato, comunicacao, ordem, ordem_mapeamento,
-              cobertura_campo, raw_bi, raw_evento, raw_coleta, raw_ordem_opl, raw_aura, raw_cerca, carga,
-              equipamento, cliente, ativo_contabil, perfil, perfil_tentativa, ordem_estado
-            restart identity""");
+        for (String t : CargaBaseService.TABELAS_DA_BASE) jdbc.update("delete from " + t);
+        jdbc.update("delete from carga_ordem");
+        jdbc.update("delete from carga");
+        jdbc.update("delete from carga_base");
+        jdbc.update("delete from equipamento");
+        jdbc.update("delete from cliente");
+        jdbc.update("delete from ativo_contabil");
+        if (escopo == Escopo.TUDO) {
+            for (String t : ACOES) jdbc.update("delete from " + t);
+        }
         jdbc.update("delete from de_para_cluster where origem <> 'INFORMADO_VIVO'");
         jdbc.update("delete from parceiro p where p.tipo_origem <> 'INFORMADO_VIVO' "
                 + "and not exists (select 1 from custo_parceiro c where c.parceiro_id = p.id)");
         agregacao.refresh();
+        Map<String, Object> registro = new LinkedHashMap<>(antes);
+        registro.put("escopo", escopo.name());
         jdbc.update("insert into limpeza_base (usuario, tipo_base, contagens) values (?, ?, cast(? as jsonb))",
-                usuario, tipo == null ? REAL : tipo, json(antes));
-        log.info("base apagada por {}: {} ordens", usuario, antes.get("ordens"));
+                usuario, tipo == null ? REAL : tipo, json(registro));
+        log.info("base apagada por {} ({}): {} ordens, {} cargas", usuario, escopo, antes.get("ordens"), antes.get("cargas"));
         Map<String, Object> r = new LinkedHashMap<>();
         r.put("apagado", antes);
+        r.put("escopo", escopo.name());
         r.put("tipoBase", tipo);
         return r;
     }
+
+    /** Acoes e o que delas decorre: so saem em "apagar tudo". As tabelas que ainda nao existirem sao ignoradas. */
+    static final List<String> ACOES = List.of("integracao_simulada", "acao_lote_ordem", "acao_lote");
 
     /** Lotes registrados, para exportar antes de apagar. So identificadores de ordem, nunca dado pessoal. */
     public List<Map<String, Object>> lotes() {
         return jdbc.queryForList("""
             select a.id lote, a.criada_em, a.usuario, a.frente, a.ponto_numero ponto, a.acao, a.simulado, a.piloto,
-                   o.ordem_id_bi ordem, ao.grupo, ao.aceita, ao.motivo_recusa, i.sistema, i.protocolo, i.situacao
+                   ao.ordem, ao.grupo, ao.aceita, ao.motivo_recusa, i.sistema, i.protocolo, i.situacao
             from acao_lote a
             left join acao_lote_ordem ao on ao.acao_lote_id = a.id
-            left join ordem o on o.id = ao.ordem_id
             left join integracao_simulada i on i.acao_lote_id = a.id
-            order by a.id, o.ordem_id_bi""");
-    }
-
-    public void marcarParceirosFicticios() {
-        // docs/13, secao 3: na base ficticia RL e TOTAL EXPRESS atuam como especializados. Classificacao ficticia, editavel.
-        jdbc.update("update parceiro set tipo = 'ESPECIALIZADO', tipo_origem = 'FICTICIO', alterado_por = 'base ficticia', "
-                + "alterado_em = now() where nome_normalizado in ('RL', 'TOTAL EXPRESS') and tipo_origem <> 'INFORMADO_VIVO'");
+            order by a.id, ao.ordem""");
     }
 
     private static String json(Object o) {

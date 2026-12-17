@@ -46,7 +46,7 @@ export function PainelF1() {
 
       {ind01.carregando && !d && <Carregando linhas={6} rotulo="Carregando o indicador F1-01" />}
       {ind01.erro && <Erro mensagem={`Indicador F1-01: ${ind01.erro}`} />}
-      {d && d.valor.ordens === 0 && <Vazio acao={<button className="btn btn-o" onClick={limpar}>Limpar os filtros</button>} />}
+      {d && d.valor.ordens === 0 && <Vazio acao={<button className="btn btn-o" onClick={() => limpar()}>Limpar os filtros</button>} />}
       {d && d.valor.ordens > 0 && (
         <>
           {painel && (

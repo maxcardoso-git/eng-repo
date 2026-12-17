@@ -76,9 +76,9 @@ public class IntegracaoController {
             from acao_lote_ordem where acao_lote_id = :lote group by 1 order by 1""", new MapSqlParameterSource("lote", lote));
         m.put("grupos", grupos);
         m.put("ordensLista", jdbc.queryForList("""
-            select o.ordem_id_bi ordem, lo.grupo, lo.aceita, lo.motivo_recusa motivo
-            from acao_lote_ordem lo join ordem o on o.id = lo.ordem_id
-            where lo.acao_lote_id = :lote order by lo.aceita nulls last, lo.grupo nulls first, o.ordem_id_bi limit :lim""",
+            select lo.ordem, lo.grupo, lo.aceita, lo.motivo_recusa motivo
+            from acao_lote_ordem lo
+            where lo.acao_lote_id = :lote order by lo.aceita nulls last, lo.grupo nulls first, lo.ordem limit :lim""",
                 new MapSqlParameterSource("lote", lote).addValue("lim", ORDENS_NA_TELA)));
         m.put("csv", "/api/lotes/" + lote + "/csv");
         m.put("rotulo", LoteService.ROTULO_SIMULADO);

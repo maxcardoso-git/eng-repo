@@ -18,8 +18,11 @@ import java.time.LocalDate;
  * - Perfil da ordem: o estado atual (aberta) ou o ultimo estado antes do desfecho (encerrada). Menos de AMOSTRA_MINIMA
  *   ordens: "Demais". A visita que coletou nunca entra no perfil.
  * - Potencial do perfil: das ordens encerradas que passaram pelo perfil, quantas foram coletadas.
- * - Potencial da ordem aberta: no perfil atual, coletadas na visita k sobre as encerradas que estavam no perfil antes da
- *   visita k e a tiveram, com k = visitas feitas + 1 (6 = sexta ou depois). Base pequena: vale o potencial do perfil.
+ * - Comportamento (docs/15, secao 5.3): pela primeira visita e pela primeira resposta a Aura, com as regras da tabela
+ *   comportamento. A primeira resposta a Aura e o status_cliente do ultimo registro do primeiro dia de disparo.
+ * - Potencial observado da ordem aberta (docs/15, secao 5.9): entre as ordens do mesmo comportamento que chegaram a
+ *   proxima tentativa, a parcela coletada nela. Proxima = segunda (n = 1), terceira (n = 2) ou quarta em diante (n >= 3,
+ *   pela ultima visita depois da terceira). Sem visita: nao ha potencial. Abaixo de AMOSTRA_MINIMA: amostra pequena.
  */
 @Service
 public class AnaliseService {
@@ -53,8 +56,10 @@ public class AnaliseService {
         if (corte == null) return;
         int janela = parametro("JANELA_REGULAR_MESES", 6);
         int minimo = parametro("AMOSTRA_MINIMA", 30);
+        int encerramento = parametro("IDADE_ENCERRAMENTO_MESES", 25);
         clusters();
-        colunasDaOrdem(corte, janela);
+        colunasDaOrdem(corte, janela, encerramento);
+        comportamentos();
         perfis(minimo);
         potencial(minimo);
         checklistEncerramento(parametro("IDADE_ENCERRAMENTO_MESES", 25), parametro("REGUA_N_VISITAS", 3),
@@ -80,7 +85,8 @@ public class AnaliseService {
             on conflict (cluster) do nothing""");
     }
 
-    void colunasDaOrdem(LocalDate corte, int janela) {
+    /** Fase (faixa_idade): recuperacao interna ate a janela regular, backlog ate 12, bloqueio ate a baixa definitiva. */
+    void colunasDaOrdem(LocalDate corte, int janela, int encerramento) {
         jdbc.update("with " + MOTIVOS + """
             ,
             par as (
@@ -99,7 +105,7 @@ public class AnaliseService {
                                   and not e2.erro_sistema and coalesce(d2.resultado, 'OK') <> 'ERR'
                                   and e2.data_evento > e.data_evento)),
             base as (
-              select o.id, pi.nome_normalizado parceiro_nome, coalesce(o.qtde_tot_visita, 0) v,
+              select o.id, pf.nome_normalizado parceiro_nome, coalesce(o.qtde_tot_visita, 0) v,
                      mot.m1, mot.m2, mot.m3, mot.m4, mot.num_sucesso, mot.vis1,
                      case when mot.num_sucesso is null then null when mot.num_sucesso >= 4 then greatest(o.qtde_tot_visita, 4)
                           else mot.num_sucesso end coletada_na,
@@ -112,7 +118,7 @@ public class AnaliseService {
                      coalesce(par.n, 0) parceiros,
                      err.ordem_id is not null erro
               from ordem o
-              left join parceiro pi on pi.id = o.parceiro_inicial_id
+              left join parceiro pf on pf.id = o.parceiro_final_id
               left join mot on mot.ordem_id = o.id
               left join de_para_cluster dc on dc.cluster = o.cluster
               left join par on par.ordem_id = o.id
@@ -122,8 +128,8 @@ public class AnaliseService {
             update ordem o set
               parceiro = coalesce(novo.parceiro_nome, 'SEM PARCEIRO'),
               idade_meses = novo.idade,
-              faixa_idade = case when novo.idade <= 6 then '0-6' when novo.idade <= 12 then '7-12'
-                                 when novo.idade <= 24 then '13-24' else '25+' end,
+              faixa_idade = case when novo.idade <= ? then '0-6' when novo.idade <= greatest(12, ?) then '7-12'
+                                 when novo.idade < ? then '13-24' else '25+' end,
               encerrada_analise = o.coletado or novo.idade > ?,
               coletada_na = novo.coletada_na,
               ultimo_insucesso = """ + estado("novo.k_atual", "novo.v") + """
@@ -135,7 +141,7 @@ public class AnaliseService {
                               and date_trunc('month', o.data_coleta) = date_trunc('month', o.data_desconexao),
               parceiros_distintos = novo.parceiros,
               erro_despacho_pendente = novo.erro
-            from novo where novo.id = o.id""", corte, corte, janela);
+            from novo where novo.id = o.id""", corte, corte, janela, janela, encerramento, janela);
     }
 
     void perfis(int minimo) {
@@ -200,23 +206,60 @@ public class AnaliseService {
             from ordem_estado group by perfil, least(tentativa, 6)""");
     }
 
+    /** Comportamento de cada ordem: a primeira regra da tabela comportamento (por posicao) que casa com ela. */
+    void comportamentos() {
+        jdbc.update("""
+            with a1 as (
+              select distinct on (ordem_id) ordem_id, status_cliente
+              from contato_aura order by ordem_id, disparo_em::date, disparo_em desc, id desc),
+            t1 as (select ordem_id, motivo from tentativa where numero = 1 and fonte = 'BI'),
+            x as (
+              select o.id, a1.status_cliente aura1,
+                     (select c.codigo from comportamento c
+                      where (c.vis1 is null or c.vis1 = case when t1.ordem_id is null then 'SEM_VISITA' else coalesce(t1.motivo, 'OUTRO') end)
+                        and (c.aura1 is null or c.aura1 = case when a1.status_cliente = 'AGENDADO' then 'AGENDADO' else 'NAO_AGENDADO' end)
+                        and (c.canais is null or o.canal_retencao = any(c.canais))
+                      order by c.posicao limit 1) cod
+              from ordem o left join t1 on t1.ordem_id = o.id left join a1 on a1.ordem_id = o.id)
+            update ordem o set comportamento = x.cod, aura1 = x.aura1
+            from x where x.id = o.id and (o.comportamento is distinct from x.cod or o.aura1 is distinct from x.aura1)""");
+    }
+
+    /** Potencial observado por comportamento e proxima tentativa (docs/15, secao 5.9), gravado em cada ordem aberta. */
     void potencial(int minimo) {
         jdbc.update("""
             update ordem set potencial = null, potencial_tentativa = null, potencial_base = null, potencial_coletadas = null,
                              potencial_fonte = null
-            where coletado and (potencial is not null or potencial_fonte is not null)""");
+            where potencial is not null or potencial_fonte is not null or potencial_tentativa is not null""");
         jdbc.update("""
-            with alvo as (select id, perfil, least(coalesce(qtde_tot_visita, 0) + 1, 6) k from ordem where not coletado)
+            with t as (
+              select ordem_id, bool_or(sucesso) filter (where numero = 2) s2, bool_or(sucesso) filter (where numero = 3) s3,
+                     bool_or(sucesso) filter (where numero = 4) s4
+              from tentativa where fonte = 'BI' group by ordem_id),
+            pot as (
+              select o.comportamento c, k.k, count(*) chegaram,
+                     count(*) filter (where (k.k = 2 and t.s2) or (k.k = 3 and t.s3) or (k.k = 4 and t.s4)) coletadas
+              from ordem o join comportamento cp on cp.codigo = o.comportamento and cp.com_insucesso
+              left join t on t.ordem_id = o.id
+              cross join (values (2), (3), (4)) k(k)
+              where coalesce(o.qtde_tot_visita, 0) >= k.k
+              group by 1, 2),
+            alvo as (
+              select o.id, o.comportamento, least(greatest(coalesce(o.qtde_tot_visita, 0), 1) + 1, 4) k
+              from ordem o join comportamento cp on cp.codigo = o.comportamento and cp.com_insucesso
+              where not o.coletado)
             update ordem o set
-              potencial = case when pt.base >= ? then round(100.0 * pt.coletadas / pt.base, 1) else p.potencial end,
               potencial_tentativa = alvo.k,
-              potencial_base = case when pt.base >= ? then pt.base else p.passaram end,
-              potencial_coletadas = case when pt.base >= ? then pt.coletadas else p.passaram_coletadas end,
-              potencial_fonte = case when pt.base >= ? then 'TENTATIVA' else 'PERFIL' end
-            from alvo
-            join perfil p on p.codigo = alvo.perfil
-            left join perfil_tentativa pt on pt.perfil = alvo.perfil and pt.tentativa = alvo.k
-            where o.id = alvo.id""", minimo, minimo, minimo, minimo);
+              potencial_base = coalesce(pot.chegaram, 0),
+              potencial_coletadas = coalesce(pot.coletadas, 0),
+              potencial = case when coalesce(pot.chegaram, 0) >= ? then round(100.0 * pot.coletadas / pot.chegaram, 1) end,
+              potencial_fonte = case when coalesce(pot.chegaram, 0) >= ? then 'COMPORTAMENTO' else 'AMOSTRA_PEQUENA' end
+            from alvo left join pot on pot.c = alvo.comportamento and pot.k = alvo.k
+            where o.id = alvo.id""", minimo, minimo);
+        jdbc.update("""
+            update ordem o set potencial_fonte = 'SEM_VISITA'
+            from comportamento cp
+            where cp.codigo = o.comportamento and not cp.com_insucesso and not o.coletado""");
     }
 
     /** Ponto 15: checklist das ordens sem coleta na faixa de encerramento. Divergencia: Aura diz que ja devolveu. */

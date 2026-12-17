@@ -7,7 +7,7 @@ import br.com.eng.recupera.filtro.FiltroParams;
 import br.com.eng.recupera.importacao.Layout;
 import br.com.eng.recupera.importacao.Progresso;
 import br.com.eng.recupera.parametro.DeParaController;
-import br.com.eng.recupera.parametro.ParametroController;
+import br.com.eng.recupera.parametro.RegraService;
 import br.com.eng.recupera.ponto.AnalisePonto;
 import br.com.eng.recupera.ponto.PontoService;
 import org.junit.jupiter.api.BeforeEach;
@@ -50,7 +50,7 @@ class OndaTresIT {
     @Autowired LoteService lotes;
     @Autowired LoteController loteController;
     @Autowired IntegracaoController integracoes;
-    @Autowired ParametroController parametros;
+    @Autowired RegraService regras;
     @Autowired DeParaController depara;
     @Autowired RecalculoService recalculo;
     @Autowired JdbcTemplate jdbc;
@@ -61,9 +61,9 @@ class OndaTresIT {
             for (Layout l : Layout.values()) {
                 var r = new ClassPathResource("base_ficticia/" + ARQUIVOS.get(l));
                 try (var in = r.getInputStream()) {
-                    carga.executar(l, ARQUIVOS.get(l), null, in, true, "teste", Progresso.NENHUM);
+                    carga.executar(l, ARQUIVOS.get(l), null, in, true, null, "teste", Progresso.NENHUM);
                 }
-                if (l == Layout.ORDEM) base.marcarParceirosFicticios();
+                if (l == Layout.ORDEM) jdbc.update("update parceiro set tipo = 'ESPECIALIZADO', tipo_origem = 'INFORMADO_VIVO' where nome_normalizado in ('RL', 'TOTAL EXPRESS')");
             }
         }
     }
@@ -169,14 +169,14 @@ class OndaTresIT {
         assertTrue(ausentes > 0);
         long antes = jdbc.queryForObject("select count(*) from tentativa where sucesso", Long.class);
         depara.alterar("resultado", new DeParaController.Alteracao("Cliente ausente", "COLETA", true, null, null, null, null, null, null,
-                "PRELIMINAR"), QUEM);
+                "PRELIMINAR", "teste"), QUEM);
         assertEquals(antes, jdbc.queryForObject("select count(*) from tentativa where sucesso", Long.class), "so muda depois de recalcular");
         recalculo.recalcular(base.dataCorte());
         assertEquals(antes + ausentes, jdbc.queryForObject("select count(*) from tentativa where sucesso", Long.class));
 
         // volta ao que era, para nao contaminar os outros testes
         depara.alterar("resultado", new DeParaController.Alteracao("CLIENTE AUSENTE", "AUSENCIA", false, null, null, null, null, null, null,
-                "PRELIMINAR"), QUEM);
+                "PRELIMINAR", "teste"), QUEM);
         recalculo.recalcular(base.dataCorte());
         assertEquals(antes, jdbc.queryForObject("select count(*) from tentativa where sucesso", Long.class));
     }
@@ -184,18 +184,19 @@ class OndaTresIT {
     @Test
     void parametroAlteradoEntraNoHistoricoEValorInvalidoERecusado() {
         long hist = jdbc.queryForObject("select count(*) from parametro_historico", Long.class);
-        parametros.alterar("P9_LIMIAR_PP", new ParametroController.Alteracao(new BigDecimal("12"), null, "PRELIMINAR", null), QUEM);
+        regras.gravar(new RegraService.Mudanca("PARAMETRO", "P9_LIMIAR_PP", new BigDecimal("12"), null, null, null, null, null, null, "teste"), QUEM.getName());
         assertEquals(12, jdbc.queryForObject("select valor from parametro where chave = 'P9_LIMIAR_PP'", Integer.class));
         assertEquals(hist + 1, jdbc.queryForObject("select count(*) from parametro_historico", Long.class));
         assertEquals("teste", jdbc.queryForObject("select alterado_por from parametro where chave = 'P9_LIMIAR_PP'", String.class));
 
         assertThrows(IllegalArgumentException.class, () ->
-                parametros.alterar("P9_LIMIAR_PP", new ParametroController.Alteracao(new BigDecimal("-1"), null, "PRELIMINAR", null), QUEM));
+                regras.gravar(new RegraService.Mudanca("PARAMETRO", "P9_LIMIAR_PP", new BigDecimal("-1"), null, null, null, null, null, null, "teste"), QUEM.getName()));
         assertThrows(IllegalArgumentException.class, () ->
-                parametros.alterar("P3_FAIXAS_DIAS", new ParametroController.Alteracao(null, "9,3", "PRELIMINAR", null), QUEM));
-        parametros.alterar("P3_FAIXAS_DIAS", new ParametroController.Alteracao(null, "3, 9", "PRELIMINAR", "teste"), QUEM);
+                regras.gravar(new RegraService.Mudanca("PARAMETRO", "P3_FAIXAS_DIAS", null, "9,3", null, null, null, null, null, "teste"), QUEM.getName()));
+        // mesmo valor com espaco: nada muda, e a mudanca sem efeito e recusada
+        assertThrows(IllegalArgumentException.class, () -> regras.gravar(new RegraService.Mudanca("PARAMETRO", "P3_FAIXAS_DIAS", null, "3, 9", null, null, null, null, null, "teste"), QUEM.getName()));
         assertEquals("3,9", jdbc.queryForObject("select valor_texto from parametro where chave = 'P3_FAIXAS_DIAS'", String.class));
 
-        parametros.alterar("P9_LIMIAR_PP", new ParametroController.Alteracao(new BigDecimal("10"), null, "PRELIMINAR", null), QUEM);
+        regras.gravar(new RegraService.Mudanca("PARAMETRO", "P9_LIMIAR_PP", new BigDecimal("10"), null, null, null, null, null, null, "teste"), QUEM.getName());
     }
 }

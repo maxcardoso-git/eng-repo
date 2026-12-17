@@ -42,7 +42,7 @@ export function PainelF2() {
 
       {!d && carregando && <Carregando linhas={8} rotulo="Carregando o painel da frente 2" />}
       {erro && <Erro mensagem={erro} />}
-      {d && total === 0 && <Vazio acao={<button className="btn btn-o" onClick={limpar}>Limpar os filtros</button>} />}
+      {d && total === 0 && <Vazio acao={<button className="btn btn-o" onClick={() => limpar()}>Limpar os filtros</button>} />}
       {d && total > 0 && (
         <>
           <section className="secao" style={{ marginTop: 32 }} aria-label="Números do recorte">

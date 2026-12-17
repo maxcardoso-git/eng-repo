@@ -46,8 +46,8 @@ public class AcaoLoteController {
                 new MapSqlParameterSource().addValue("f", p.frente()).addValue("a", p.acao()).addValue("fi", p.filtros() == null ? "" : p.filtros())
                         .addValue("q", p.ordens().size()).addValue("u", quem.getName()), kh, new String[]{"id"});
         long id = kh.getKey().longValue();
-        jdbc.update("insert into acao_lote_ordem (acao_lote_id, ordem_id, observacao) "
-                        + "select :id, o.id, :obs from ordem o where o.ordem_id_bi in (:ordens)",
+        jdbc.update("insert into acao_lote_ordem (acao_lote_id, ordem, observacao) "
+                        + "select :id, o.ordem_id_bi, :obs from ordem o where o.ordem_id_bi in (:ordens)",
                 new MapSqlParameterSource().addValue("id", id).addValue("obs", p.observacao()).addValue("ordens", p.ordens()));
         return Map.of("id", id, "acao", p.acao(), "ordens", p.ordens().size(),
                 "exportacao", "/api/acoes/" + id + "/csv");
@@ -58,7 +58,7 @@ public class AcaoLoteController {
         var linhas = jdbc.queryForList("""
             select o.ordem_id_bi ordem, a.acao, a.criada_em, a.usuario, o.cluster, o.uf, o.data_desconexao,
                    o.qtde_contato_cliente contatos, o.qtde_tot_visita visitas, ao.observacao
-            from acao_lote a join acao_lote_ordem ao on ao.acao_lote_id = a.id join ordem o on o.id = ao.ordem_id
+            from acao_lote a join acao_lote_ordem ao on ao.acao_lote_id = a.id join ordem o on o.ordem_id_bi = ao.ordem
             where a.id = :id order by o.data_desconexao""", Map.of("id", id));
         // Exportacao de base ficticia leva a palavra no nome do arquivo (docs/12, secao 2, regra 4).
         String prefixo = BaseService.FICTICIA.equals(base.tipoBase()) ? "recupera_base_ficticia_" : "recupera_";

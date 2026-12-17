@@ -32,6 +32,10 @@ public class PontoRepository {
             m.put("atencao", rs.getString("atencao"));
             m.put("faltas", lista(rs.getArray("faltas")));
             m.put("piloto", rs.getBoolean("piloto"));
+            m.put("slug", rs.getString("slug"));
+            m.put("posicao", rs.getInt("posicao"));
+            m.put("ativo", rs.getBoolean("ativo"));
+            m.put("acao", rs.getString("acao"));
             return m;
         }, n);
         return l.isEmpty() ? null : l.get(0);
@@ -39,6 +43,17 @@ public class PontoRepository {
 
     public List<Map<String, Object>> pontosDaFrente(int frente) {
         return jdbc.queryForList("select numero, nome from ponto where frente = ? order by numero", frente);
+    }
+
+    /** As situacoes da secao 6 do doc 15, na ordem da tela. O ponto 10 deixou de ser situacao. */
+    public List<Integer> ativos() {
+        return jdbc.queryForList("select numero from ponto where ativo order by posicao", Integer.class);
+    }
+
+    /** Numero da situacao pelo slug da URL (sem "ponto N" na URL visivel); aceita o numero, para links antigos. */
+    public Integer numeroDe(String slugOuNumero) {
+        var l = jdbc.queryForList("select numero from ponto where slug = ? or numero::text = ?", Integer.class, slugOuNumero, slugOuNumero);
+        return l.isEmpty() ? null : l.get(0);
     }
 
     /** Campos de origem como a Vivo manda, com o arquivo: "SITUACAO_CLIENTE" (Base por ordem), "status" (Aura). */

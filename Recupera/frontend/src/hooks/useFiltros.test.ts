@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CHAVES, ROTULOS, aplicarFiltro, rotuloValor, semChaves } from './useFiltros'
+import { CHAVES, ROTULOS, aplicarFiltro, atalhoDoPeriodo, periodoDoAtalho, rotuloValor, semChaves } from './useFiltros'
 import { FAIXAS, GRUPOS_DO_PONTO, PERIODOS } from './useOpcoes'
 
 describe('useFiltros', () => {
@@ -52,5 +52,26 @@ describe('chaves do ponto', () => {
     for (const p of PERIODOS) expect(rotuloValor('periodo', p)).not.toBe(p)
     for (const f of FAIXAS) expect(rotuloValor('faixaIdade', f)).not.toBe(f)
     expect(rotuloValor('cluster', '(RJ) RIO DE JANEIRO')).toBe('(RJ) RIO DE JANEIRO')
+  })
+})
+
+describe('periodo da desconexao', () => {
+  it('atalhos contam para tras a partir do mes de Dados ate', () => {
+    expect(periodoDoAtalho('mes', '2026-11-30')).toEqual({ de: '2026-11', ate: '2026-11' })
+    expect(periodoDoAtalho('3m', '2026-11-30')).toEqual({ de: '2026-09', ate: '2026-11' })
+    expect(periodoDoAtalho('12m', '2026-11-30')).toEqual({ de: '2025-12', ate: '2026-11' })
+    expect(periodoDoAtalho('ano', '2026-11-30')).toEqual({ de: '2026-01', ate: '2026-11' })
+    expect(periodoDoAtalho('3m', '2026-01-31')).toEqual({ de: '2025-11', ate: '2026-01' })
+    expect(periodoDoAtalho('tudo', '2026-11-30')).toEqual({})
+  })
+
+  it('reconhece o atalho do periodo da URL', () => {
+    expect(atalhoDoPeriodo(undefined, undefined, '2026-11-30')).toBe('tudo')
+    expect(atalhoDoPeriodo('2026-09', '2026-11', '2026-11-30')).toBe('3m')
+    expect(atalhoDoPeriodo('2026-02', '2026-11', '2026-11-30')).toBeNull()
+  })
+
+  it('mostra o mes como MM/AAAA no chip', () => {
+    expect(rotuloValor('de', '2026-09')).toBe('09/2026')
   })
 })

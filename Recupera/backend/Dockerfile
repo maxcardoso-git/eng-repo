@@ -2,11 +2,19 @@
 # API do Recupera+. Contexto de build: a raiz do repositório, porque o pom põe scripts/base_ficticia dentro do jar.
 #   docker build -f backend/Dockerfile .
 
+# Base ficticia em sequencia (docs/15, secao 10): o gerador refaz a base de 30/11 (identica a do repositorio) e as cargas
+# anteriores. Ficam fora do git (cerca de 145 MB) e nascem aqui, a cada build.
+FROM python:3.12-slim AS ficticia
+ARG FICTICIA_POSICOES=2026-10-31,2026-11-07,2026-11-14,2026-11-21
+WORKDIR /src
+COPY scripts/gerar_base_ficticia.py scripts/
+RUN python3 scripts/gerar_base_ficticia.py --posicoes "$FICTICIA_POSICOES"
+
 FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /src/backend
 COPY backend/pom.xml .
 RUN --mount=type=cache,target=/root/.m2 mvn -B -q dependency:go-offline
-COPY scripts/base_ficticia /src/scripts/base_ficticia
+COPY --from=ficticia /src/scripts/base_ficticia /src/scripts/base_ficticia
 COPY backend/src ./src
 # Os testes rodam antes do deploy (mvn test, ver README); aqui só empacota.
 RUN --mount=type=cache,target=/root/.m2 mvn -B -q -DskipTests package \

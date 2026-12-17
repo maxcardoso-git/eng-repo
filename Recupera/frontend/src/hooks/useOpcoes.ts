@@ -1,4 +1,7 @@
+import { useEffect, useState } from 'react'
+import { api, type OpcoesTopo } from '../api/client'
 import type { OpcoesFiltro } from '../components/BarraFiltros'
+import { useBase } from '../contexto/Base'
 import { useOpcoesF1 } from '../pages/f1/opcoes'
 import type { Chave } from './useFiltros'
 
@@ -23,6 +26,24 @@ export const GRUPOS_DO_PONTO: Record<number, string[]> = {
  * Opcoes das caixas: as da base inteira (lidas uma vez por carga) mais as fixas (faixa de idade, periodo).
  * Perfil nao tem lista: entra pelo clique na tabela de perfis e continua removivel pelo chip.
  */
+let cacheTopo: { chave: string; opcoes: OpcoesTopo } | null = null
+
+/** Opcoes da barra de filtros do topo (docs/15, secao 3.2): lidas uma vez por carga, da base inteira. */
+export function useOpcoesTopo(): OpcoesTopo | null {
+  const { estado } = useBase()
+  const chave = `${estado?.dataCorte ?? ''}|${estado?.ultimaCargaEm ?? ''}`
+  const [opcoes, setOpcoes] = useState<OpcoesTopo | null>(() => (cacheTopo?.chave === chave ? cacheTopo.opcoes : null))
+  useEffect(() => {
+    if (!estado) return
+    if (cacheTopo?.chave === chave) { setOpcoes(cacheTopo.opcoes); return }
+    let vivo = true
+    api.filtros().then(o => { cacheTopo = { chave, opcoes: o }; if (vivo) setOpcoes(o) })
+      .catch(() => { /* sem opcoes: as caixas ficam vazias e os valores da URL continuam visiveis */ })
+    return () => { vivo = false }
+  }, [chave, estado])
+  return opcoes
+}
+
 export function useOpcoes(extras: OpcoesFiltro = {}): OpcoesFiltro {
   const base = useOpcoesF1()
   return { ...base, faixaIdade: FAIXAS, periodo: PERIODOS, ...extras }

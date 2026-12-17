@@ -38,7 +38,7 @@ export function PainelF3() {
 
       {!d && carregando && <Carregando linhas={8} rotulo="Carregando o painel da frente 3" />}
       {erro && <Erro mensagem={erro} />}
-      {d && d.faixas.every(f => f.ordens === 0) && <Vazio acao={<button className="btn btn-o" onClick={limpar}>Limpar os filtros</button>} />}
+      {d && d.faixas.every(f => f.ordens === 0) && <Vazio acao={<button className="btn btn-o" onClick={() => limpar()}>Limpar os filtros</button>} />}
       {d && fe && d.faixas.some(f => f.ordens > 0) && (
         <>
           <section className="secao">

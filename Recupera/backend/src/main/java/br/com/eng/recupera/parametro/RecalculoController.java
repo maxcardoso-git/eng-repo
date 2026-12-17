@@ -1,15 +1,11 @@
 package br.com.eng.recupera.parametro;
 
-import br.com.eng.recupera.agregacao.AgregacaoService;
-import br.com.eng.recupera.agregacao.RecalculoService;
 import br.com.eng.recupera.base.BaseService;
 import br.com.eng.recupera.base.CargaTarefas;
 import br.com.eng.recupera.base.RecusaCarga;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.*;
 
 import java.security.Principal;
@@ -26,35 +22,21 @@ import java.util.Map;
 @RequestMapping("/api/base")
 public class RecalculoController {
     private final JdbcTemplate jdbc;
-    private final RecalculoService recalculo;
-    private final AgregacaoService agregacao;
     private final BaseService base;
     private final CargaTarefas tarefas;
-    private final TransactionTemplate tx;
+    private final RegraService regras;
 
-    public RecalculoController(JdbcTemplate jdbc, RecalculoService recalculo, AgregacaoService agregacao, BaseService base,
-                               CargaTarefas tarefas, PlatformTransactionManager tm) {
-        this.jdbc = jdbc; this.recalculo = recalculo; this.agregacao = agregacao; this.base = base; this.tarefas = tarefas;
-        this.tx = new TransactionTemplate(tm);
+    public RecalculoController(JdbcTemplate jdbc, BaseService base, CargaTarefas tarefas, RegraService regras) {
+        this.jdbc = jdbc; this.base = base; this.tarefas = tarefas; this.regras = regras;
     }
 
     @PostMapping("/recalcular")
     public ResponseEntity<Map<String, Object>> recalcular(@RequestBody(required = false) Map<String, String> corpo, Principal quem) {
         if (!base.temOrdens()) throw new RecusaCarga(HttpStatus.CONFLICT, "Nenhuma base carregada. Não há o que recalcular.");
-        String m = corpo == null ? null : corpo.get("motivo");
-        String motivo = m == null ? null : m.substring(0, Math.min(200, m.length()));
-        String usuario = quem.getName();
-        var t = tarefas.iniciar("Recálculo da base", usuario, tarefa -> {
-            Long id = jdbc.queryForObject("insert into recalculo (usuario, motivo) values (?, ?) returning id", Long.class, usuario, motivo);
-            tarefa.fase("RECALCULANDO");
-            tx.executeWithoutResult(s -> {
-                recalculo.recalcular(base.dataCorte());
-                tarefa.fase("AGREGANDO");
-                agregacao.refresh();
-            });
-            jdbc.update("update recalculo set concluido_em = now() where id = ?", id);
-        });
-        return ResponseEntity.accepted().body(t.json());
+        if (tarefas.emAndamento()) throw new RecusaCarga(HttpStatus.CONFLICT, "Há uma carga ou recálculo em andamento. Aguarde terminar.");
+        String motivo = corpo == null ? null : corpo.get("motivo");
+        // o mesmo recalculo das regras: refaz a base em uso e a fotografia da carga (docs/15, secao 7)
+        return ResponseEntity.accepted().body(regras.recalcular(quem.getName(), motivo));
     }
 
     /** Ha parametro ou de-para alterado depois do ultimo calculo? */

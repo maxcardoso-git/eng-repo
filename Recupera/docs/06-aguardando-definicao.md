@@ -280,6 +280,20 @@ Quando um item for respondido: (1) atualizar `02-dicionario-campos.md`; (2) cria
 - **Canal (F1-07).** Devolução por loja ou Correios só conta com `STATUS_RETENCAO` igual a RETIDO. `RETIDO_CORREIOS_LOJA`
   repete o canal da retenção e não é lido.
 
+- **17/12/2026, pacote v4.8, "Escolheram a loja e não devolveram", sem novo disparo (doc 15, seção 11).** O site
+  mostrava 212; a recontagem do GP dá 188. *Decisão:* novo disparo conta a partir do décimo dia depois da escolha
+  (`disparo_em::date >= escolha + P5_X_DIAS`), o que dá 188 e bate com o gerador da base fictícia. A lista total (307)
+  não muda.
+- **17/12/2026, filtro de período (doc 15, seção 3.2).** O desenho mostra datas inicial e final por dia; a base agrega
+  a desconexão por mês (`safra_mes`). *Provisório:* o período é por mês (`de` e `ate` em AAAA-MM); os atalhos contam
+  para trás a partir do mês de "Dados até".
+- **17/12/2026, doc 14 (agente).** O doc 15 cita o doc 14 para o agente e para a sugestão de gatilhos, mas ele não veio
+  no pacote. *Provisório:* o agente segue o que já existe e os acréscimos da seção 9 do doc 15; a sugestão de gatilhos
+  segue a descrição da seção 9.4.
+- **17/12/2026, situações que dependem da classificação dos parceiros.** Enquanto a Vivo não informar nenhum parceiro
+  especializado, "Indo para o especializado com poucas tentativas no regular" aparece como aguardando definição e fica
+  fora do efeito das regras.
+
 ## Atualização do kit v2.0 (10/12/2026)
 
 - (5) Identificador de cliente: a chave é o CPF (Vivo, 30/11). A base por ordem recebida não traz a coluna; `ordem.cliente_id`

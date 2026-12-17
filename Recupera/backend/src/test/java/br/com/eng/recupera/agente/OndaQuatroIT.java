@@ -54,9 +54,9 @@ class OndaQuatroIT {
             for (Layout l : Layout.values()) {
                 var r = new ClassPathResource("base_ficticia/" + ARQUIVOS.get(l));
                 try (var in = r.getInputStream()) {
-                    carga.executar(l, ARQUIVOS.get(l), null, in, true, "teste", Progresso.NENHUM);
+                    carga.executar(l, ARQUIVOS.get(l), null, in, true, null, "teste", Progresso.NENHUM);
                 }
-                if (l == Layout.ORDEM) base.marcarParceirosFicticios();
+                if (l == Layout.ORDEM) jdbc.update("update parceiro set tipo = 'ESPECIALIZADO', tipo_origem = 'INFORMADO_VIVO' where nome_normalizado in ('RL', 'TOTAL EXPRESS')");
             }
         }
     }

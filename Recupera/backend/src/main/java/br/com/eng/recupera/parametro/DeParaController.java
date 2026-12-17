@@ -104,7 +104,7 @@ public class DeParaController {
      * resultado {motivo, sucesso}, aura {status, respondeu, agendou}, ocorrencia {motivo, insucesso}, parceiro {tipo, transportadora}.
      */
     public record Alteracao(String chave, String motivo, Boolean sucesso, String status, Boolean respondeu, Boolean agendou,
-                            Boolean insucesso, String tipo, String transportadora, String origem) {}
+                            Boolean insucesso, String tipo, String transportadora, String origem, String justificativa) {}
 
     @PutMapping("/{tipo}")
     @Transactional
@@ -114,6 +114,28 @@ public class DeParaController {
         String origem = a.origem() == null ? "PRELIMINAR" : a.origem();
         if (!ORIGENS.contains(origem)) throw new IllegalArgumentException("Origem inválida: use preliminar ou informado pela Vivo.");
         String u = quem.getName();
+        // toda mudanca leva o motivo e entra no historico de Regras e parametros (docs/15, secao 3.5)
+        String justificativa = a.justificativa() == null ? "" : a.justificativa().strip();
+        if (justificativa.length() < 3) throw new IllegalArgumentException("Informe o motivo da mudança.");
+        if (justificativa.length() > 300) throw new IllegalArgumentException("O motivo passa de 300 caracteres.");
+        String antes = String.valueOf(jdbc.queryForList(switch (tipo) {
+            case "resultado" -> "select motivo_normalizado || ', sucesso ' || sucesso from de_para_resultado_visita where texto_origem = ?";
+            case "aura" -> "select status_normalizado || ', respondeu ' || respondeu || ', agendou ' || agendou from de_para_status_aura where texto_origem = ?";
+            case "ocorrencia" -> "select motivo_normalizado || ', insucesso ' || insucesso from de_para_ocorrencia where texto_origem = ?";
+            case "parceiro" -> "select tipo || case when tipo_origem = 'PRELIMINAR' then ' (a classificar)' else '' end from parceiro where nome_normalizado = ?";
+            default -> "select null where ? is null";
+        }, String.class, chave).stream().findFirst().orElse("sem classificação"));
+        String depois = switch (tipo) {
+            case "resultado" -> a.motivo() + ", sucesso " + Boolean.TRUE.equals(a.sucesso());
+            case "aura" -> a.status() + ", respondeu " + Boolean.TRUE.equals(a.respondeu()) + ", agendou " + Boolean.TRUE.equals(a.agendou());
+            case "ocorrencia" -> a.motivo() + ", insucesso " + Boolean.TRUE.equals(a.insucesso());
+            case "parceiro" -> a.tipo() + ("PRELIMINAR".equals(origem) ? " (a classificar)" : "");
+            default -> "";
+        };
+        jdbc.update("""
+            insert into parametro_historico (tipo, chave, escopo, regra, valor_antes, valor_depois, motivo, alterado_por)
+            values (?, ?, 'GLOBAL', ?, ?, ?, ?, ?)""", "parceiro".equals(tipo) ? "PARCEIRO" : "DE_PARA", chave,
+                ("parceiro".equals(tipo) ? "Classificação do parceiro " : "De-para (" + tipo + "): ") + chave, antes, depois, justificativa, u);
         switch (tipo) {
             case "resultado" -> {
                 exigir(MOTIVOS_VISITA, a.motivo(), "motivo");

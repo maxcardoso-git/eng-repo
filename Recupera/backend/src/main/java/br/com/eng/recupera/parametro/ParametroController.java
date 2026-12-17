@@ -44,51 +44,7 @@ public class ParametroController {
         return m;
     }
 
-    /** valor para parametro numerico; valorTexto para faixa ("3,9"). origem: PRELIMINAR ou INFORMADO_VIVO. */
-    public record Alteracao(BigDecimal valor, String valorTexto, String origem, String nota) {}
-
-    @PutMapping("/{chave}")
-    @Transactional
-    public Map<String, Object> alterar(@PathVariable String chave, @RequestBody Alteracao a, Principal quem) {
-        var atual = jdbc.queryForList("select valor, valor_texto, origem from parametro where chave = ? and escopo = 'GLOBAL'", chave);
-        if (atual.isEmpty()) throw new RecusaCarga(HttpStatus.NOT_FOUND, "O parâmetro " + chave + " não existe.");
-        var antes = atual.get(0);
-        boolean numerico = antes.get("valor") != null;
-        String origem = a.origem() == null ? (String) antes.get("origem") : a.origem();
-        if (!ORIGENS.contains(origem)) throw new IllegalArgumentException("Origem inválida: use preliminar ou informado pela Vivo.");
-        String nota = a.nota() == null || a.nota().isBlank() ? null : a.nota().strip();
-        if (nota != null && nota.length() > 200) throw new IllegalArgumentException("A nota de origem passa de 200 caracteres.");
-
-        BigDecimal valor = null;
-        String texto = null;
-        if (numerico) {
-            if (a.valor() == null) throw new IllegalArgumentException("Informe o novo valor.");
-            if (a.valor().signum() < 0 || a.valor().compareTo(BigDecimal.valueOf(1000)) > 0)
-                throw new IllegalArgumentException("O valor precisa estar entre 0 e 1000.");
-            valor = a.valor().stripTrailingZeros();
-        } else {
-            texto = a.valorTexto() == null ? "" : a.valorTexto().replace(" ", "");
-            if (!FAIXAS.matcher(texto).matches()) throw new IllegalArgumentException("Informe os limites separados por vírgula, como 3,9.");
-            int anterior = -1;
-            for (String parte : texto.split(",")) {
-                int v = Integer.parseInt(parte);
-                if (v <= anterior) throw new IllegalArgumentException("Os limites precisam ser crescentes, como 3,9.");
-                anterior = v;
-            }
-        }
-        String valorAntes = numerico ? ((BigDecimal) antes.get("valor")).stripTrailingZeros().toPlainString() : (String) antes.get("valor_texto");
-        String valorDepois = numerico ? valor.toPlainString() : texto;
-        if (valorAntes.equals(valorDepois) && origem.equals(antes.get("origem")) && nota == null)
-            throw new IllegalArgumentException("Nada mudou: o valor e a origem são os mesmos.");
-
-        jdbc.update("""
-            update parametro set valor = ?, valor_texto = ?, origem = ?, origem_nota = coalesce(?, case when ? = origem then origem_nota end),
-                   alterado_por = ?, alterado_em = now()
-            where chave = ? and escopo = 'GLOBAL'""", valor, texto, origem, nota, origem, quem.getName(), chave);
-        jdbc.update("insert into parametro_historico (chave, escopo, valor_antes, valor_depois, alterado_por) values (?, 'GLOBAL', ?, ?, ?)",
-                chave, valorAntes + ", " + rotulo((String) antes.get("origem")), valorDepois + ", " + rotulo(origem), quem.getName());
-        return listar();
-    }
+    // A mudanca de parametro passou para /api/regras (docs/15, secao 3.5): efeito antes de salvar, motivo obrigatorio.
 
     private static String rotulo(String origem) { return "INFORMADO_VIVO".equals(origem) ? "informado pela Vivo" : "preliminar"; }
 }

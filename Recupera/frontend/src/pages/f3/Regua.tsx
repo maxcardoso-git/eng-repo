@@ -127,7 +127,7 @@ export function ReguaF3() {
       {d && d.abertasRegua === 0 && (
         <Vazio titulo="Nenhuma ordem aberta na régua neste recorte"
                texto={`A régua olha as ordens em visita com ${d.x} a ${d.janela} meses. Tire um filtro (a faixa de idade, por exemplo) ou mude REGUA_X_MESES em Parâmetros.`}
-               acao={<button className="btn btn-o" onClick={limpar}>Limpar os filtros</button>} />
+               acao={<button className="btn btn-o" onClick={() => limpar()}>Limpar os filtros</button>} />
       )}
       {d && d.perfis && (d.abertasRegua ?? 0) > 0 && (
         <>
@@ -204,7 +204,7 @@ export function ReguaF3() {
             <div>
               <h3>Parâmetros usados</h3>
               <p className="sub">Valores preliminares até a Vivo validar. Mudar <code>REGUA_X_MESES</code> muda a lista. Ficam em{' '}
-                <Link className="lnk" to="/parametros">Parâmetros</Link>.</p>
+                <Link className="lnk" to="/administracao/regras">Regras e parâmetros</Link>.</p>
               <Parametros itens={d.parametros ?? []} />
               {d.atencao && <p className="nota">{d.atencao}</p>}
             </div>

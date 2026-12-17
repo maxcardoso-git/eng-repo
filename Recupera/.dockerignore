@@ -3,4 +3,4 @@
 *
 !backend/pom.xml
 !backend/src
-!scripts/base_ficticia
+!scripts/gerar_base_ficticia.py

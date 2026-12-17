@@ -48,7 +48,7 @@ export type Tarefa = {
   id: string
   descricao: string
   situacao: 'EM_ANDAMENTO' | 'CONCLUIDA' | 'FALHOU'
-  fase: 'PREPARANDO' | 'LENDO' | 'GRAVANDO' | 'RECALCULANDO' | 'AGREGANDO' | 'CONCLUIDA'
+  fase: 'PREPARANDO' | 'LENDO' | 'GRAVANDO' | 'RECALCULANDO' | 'AGREGANDO' | 'FOTOGRAFANDO' | 'CONCLUIDA'
   arquivo: string | null
   rotulo: string | null
   linhas: number
@@ -67,7 +67,53 @@ export type EstadoBase = {
   arquivos: { tipo: TipoArquivo; rotulo: string; habilitado: boolean; carga: Carga | null }[]
   tarefa: Tarefa | null
   ficticiaDisponivel: boolean
+  /** Quantas cargas (conjuntos dos quatro arquivos) estao guardadas, e o historico delas, da mais recente para a mais antiga. */
+  cargas: number
+  historico: CargaBase[]
 }
+
+/** Uma carga da base (docs/15, secao 7): os quatro arquivos com a data de referencia "Dados ate". */
+export type CargaBase = { id: number; dadosAte: string; tipo: 'FICTICIA' | 'REAL'; usuario: string | null; enviadaEm: string
+  atualizadaEm: string | null; ordens: number | null; emAberto: number | null; coletadas: number | null; arquivos: string[]
+  acoesMedidas: number }
+export type PosicoesFicticia = { disponivel: boolean; posicoes: { data: string; carregada: boolean; pode: boolean }[]
+  proxima: string | null; bloqueada: boolean }
+export type OpcoesTopo = {
+  regioes: { regional: string; clusters: { cluster: string; ordens: number }[] }[]
+  parceiros: { nome: string; ordens: number }[]
+  tipos: { valor: string; rotulo: string; ordens: number }[]
+  meses: { de: string | null; ate: string | null }
+  dadosAte: string | null
+}
+export type Administracao = {
+  tipo: 'FICTICIA' | 'REAL' | null
+  ultimaCarga: CargaBase | null
+  cargas: { quantas: number; de: string | null; ate: string | null }
+  regras: { regras: number; preliminares: number; aguardam: number }
+  destinos: { tarefas: number; aguardando: number }
+  cobertura: { situacoes: number; aguardando: number }
+  apagar: Record<string, number>
+}
+export type SituacaoRegra = 'PRELIMINAR' | 'INFORMADO_VIVO' | 'AGUARDA_VIVO'
+export type Regra = { chave: string; frase: string; valor: string | null; valorTexto: string | null; valorTela: string; unidade: string | null
+  usadoEm: string | null; situacao: SituacaoRegra; nota: string | null; editavel: boolean; alteradoPor: string | null; alteradoEm: string | null }
+export type Comportamento = { codigo: string; posicao: number; nome: string; vis1: string | null; aura1: string | null; canais: string | null
+  com_insucesso: boolean; regra: string | null; alterado_por: string | null; alterado_em: string | null; ordens: number }
+export type HistoricoRegra = { id: number; tipo: string; chave: string; regra: string | null; valor_antes: string | null
+  valor_depois: string | null; motivo: string | null; alterado_por: string; alterado_em: string }
+export type Regras = {
+  temas: { tema: string; nome: string; regras: Regra[] }[]
+  contagens: { regras: number; preliminares: number; aguardam: number }
+  comportamentos: Comportamento[]
+  parceiros: { nome: string; tipo: string; origem: string; transportadora: string | null; alterado_por: string | null; alterado_em: string | null
+    ordens: number }[]
+  historico: HistoricoRegra[]
+  dadosAte: string | null
+}
+export type MudancaRegra = { tipo: 'PARAMETRO' | 'COMPORTAMENTO'; chave: string; valor?: number | null; valorTexto?: string | null
+  situacao?: SituacaoRegra | null; nome?: string | null; vis1?: string | null; aura1?: string | null; canais?: string[] | null; motivo?: string }
+export type EfeitoRegra = { regra: string; antes: string; depois: string; semBase: boolean; semEfeito: boolean; dadosAte?: string
+  medidas: { grupo: string; nome: string; antes: number; depois: number; entram: number; saem: number }[] }
 
 export type NumeroFrente = { rotulo: string; valor: number; total: number; percentual: number; campos: string[]; regra: string }
 export type Inicio = {
@@ -100,9 +146,11 @@ export type PontoCobertura = {
   numero: number
   frente: 1 | 2 | 3
   nome: string
-  situacao: 'COMPLETO' | 'PARCIAL' | 'NAO_ESTA_NA_BASE'
+  situacao: 'COMPLETO' | 'PARCIAL' | 'NAO_ESTA_NA_BASE' | 'AGUARDA_VIVO'
   campos: CampoCobertura[]
   faltas: string[]
+  slug?: string
+  aguarda?: string | null
 }
 export type DetalheCampo = {
   arquivo: string
@@ -182,7 +230,7 @@ export type LinhaDePara = { chave: string; uso: number; origem?: string; alterad
   tipo?: string; transportadora?: string | null }
 export type DePara = { tipo: TipoDePara; rotulo: string; campo: string; opcoes: Record<string, string[]>; linhas: LinhaDePara[]
   aClassificar: LinhaDePara[]; fonte: string; recalculo: SituacaoRecalculo }
-export type AlteracaoDePara = { chave: string; origem: string; motivo?: string; sucesso?: boolean; status?: string; respondeu?: boolean
+export type AlteracaoDePara = { chave: string; origem: string; justificativa: string; motivo?: string; sucesso?: boolean; status?: string; respondeu?: boolean
   agendou?: boolean; insucesso?: boolean; tipo?: string; transportadora?: string | null }
 export type AguardandoPonto = { titulo: string; pergunta: string; texto: string }
 export type AnalisePonto = Rodape & {
@@ -371,18 +419,31 @@ export const api = {
   // base (tela Dados)
   base: () => get<EstadoBase>('/api/base'),
   inicio: () => get<Inicio>('/api/inicio'),
-  carregar: (tipo: TipoArquivo, arquivo: File, sintetica: boolean, aoProgresso: (pct: number) => void) => {
+  carregar: (tipo: TipoArquivo, arquivo: File, sintetica: boolean, aoProgresso: (pct: number) => void, dadosAte?: string) => {
     const f = new FormData()
     f.append('arquivo', arquivo)
     f.append('sintetica', String(sintetica))
+    if (dadosAte) f.append('dadosAte', dadosAte)
     return enviar(`/api/base/carga/${tipo}`, f, aoProgresso)
   },
-  carregarFicticia: () => pedir<Tarefa>('POST', '/api/base/ficticia'),
+  ficticia: () => get<PosicoesFicticia>('/api/base/ficticia'),
+  carregarFicticia: (pedido: { data?: string; todas?: boolean } = {}) => pedir<Tarefa>('POST', '/api/base/ficticia', pedido),
   tarefa: (id: string) => get<Tarefa>(`/api/base/tarefa/${id}`),
+  cargasBase: () => get<CargaBase[]>('/api/cargas-base'),
   previaApagar: () => get<{ tipo: string; contagens: Record<string, number> }>('/api/base/apagar'),
-  apagar: () => pedir<{ apagado: Record<string, number> }>('DELETE', '/api/base?confirmacao=APAGAR'),
+  apagar: (escopo: 'CARGAS' | 'TUDO') =>
+    pedir<{ apagado: Record<string, number>; escopo: string }>('DELETE', `/api/base?confirmacao=APAGAR&escopo=${escopo}`),
   lotesCsvUrl: `${BASE}/api/base/lotes.csv`,
   carga: (id: number) => get<Carga>(`/api/cargas/${id}`),
+
+  // topo e administracao (docs/15, secao 3)
+  filtros: () => get<OpcoesTopo>('/api/filtros'),
+  administracao: () => get<Administracao>('/api/administracao'),
+  buscarOrdem: (numero: string) => get<{ ordem: string }>(`/api/ordens/buscar?numero=${encodeURIComponent(numero)}`),
+  regras: () => get<Regras>('/api/regras'),
+  efeitoRegra: (m: MudancaRegra) => pedir<EfeitoRegra>('POST', '/api/regras/efeito', m),
+  salvarRegra: (m: MudancaRegra) => pedir<{ regra: string; tarefa: Tarefa | null }>('PUT', '/api/regras', m),
+  historicoRegrasCsvUrl: `${BASE}/api/regras/historico.csv`,
 
   // cobertura
   cobertura: () => get<{ pontos: PontoCobertura[]; arquivosCarregados: string[]; fonte: string }>('/api/cobertura'),
