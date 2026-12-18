@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
+import { slugDe } from '../util/situacao'
+import { enviarA } from './Tema'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, type ColunaPropria, type LinhaOrdem, type ListaOrdens as DadosLista } from '../api/client'
 import { BarraFiltros } from '../components/BarraFiltros'
@@ -36,8 +38,15 @@ export function ListaDoPonto() {
   const { n = '' } = useParams()
   const { search } = useLocation()
   const p = new URLSearchParams(search)
-  p.set('situacao', n)
+  p.set('situacao', slugDe(n))
   return <Navigate to={`/ordens?${p.toString()}`} replace />
+}
+
+/** /ponto/:n dos links antigos vira /situacao/nome (sem numero no endereco). */
+export function PontoAntigo() {
+  const { n = '' } = useParams()
+  const { search } = useLocation()
+  return <Navigate to={`/situacao/${slugDe(n)}${search}`} replace />
 }
 
 /**
@@ -121,7 +130,7 @@ export function ListaOrdens() {
         <div className="lo-botoes">
           {sit && !r.aguarda && r.total > 0 && (
             <button className="btn" onClick={() => setLote(true)}>
-              Preparar ação com esta lista{sit.destinoRotulo ? ` (${sit.destinoRotulo})` : ''}
+              {enviarA(sit.destinoRotulo)}
             </button>
           )}
           <a className="btn btn-o" href={api.csvOrdens(recorte)} download>Exportar{ficticia ? ' (base fictícia)' : ''}</a>

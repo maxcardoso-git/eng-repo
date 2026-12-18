@@ -195,18 +195,34 @@ public class IaService {
         return 2;
     }
 
-    public Map<String, Object> sugestoes(int frente) {
+    /** Os filtros da barra, em ordem fixa: a chave do calculo guardado. */
+    private static String chaveFiltros(br.com.eng.recupera.filtro.FiltroParams f) {
+        var m = new TreeMap<String, Object>(f.comoMapa());
+        return m.isEmpty() ? "" : m.toString();
+    }
+
+    private final Set<String> calculando = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    public Map<String, Object> sugestoes(int frente, org.springframework.util.MultiValueMap<String, String> q) {
         Long carga = cargaAtual();
         if (carga == null) throw new RecusaCarga(HttpStatus.CONFLICT, "Nenhuma base carregada.");
-        Long feitas = jdbc.queryForObject("select count(*) from hipotese_gatilho where carga_base_id = :c", Map.of("c", carga), Long.class);
-        if (feitas == null || feitas == 0) calcular(carga);
+        var fp = br.com.eng.recupera.filtro.FiltroParams.de(q == null ? new LinkedMultiValueMap<>() : q);
+        String chave = chaveFiltros(fp);
+        Long feitas = jdbc.queryForObject("select count(*) from hipotese_gatilho where carga_base_id = :c and frente = :f and filtros = :k",
+                new MapSqlParameterSource("c", carga).addValue("f", frente).addValue("k", chave), Long.class);
+        String trava = carga + "|" + frente + "|" + chave;
+        if ((feitas == null || feitas == 0) && calculando.add(trava)) {
+            try { calcular(carga, frente, fp, chave); } finally { calculando.remove(trava); }
+        }
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("sugestoes", jdbc.queryForList("""
             select id, campo_a, valor_a, campo_b, valor_b, ordens, coletadas, pct, pct_referencia, abertas, frase, acao, destino, origem_texto,
                    situacao, decidida_por, decidida_em from hipotese_gatilho
-            where carga_base_id = :c and frente = :f and situacao <> 'DESCARTADA' order by (pct - pct_referencia), ordens desc""",
-                new MapSqlParameterSource("c", carga).addValue("f", frente)).stream().map(r -> {
+            where carga_base_id = :c and frente = :f and filtros = :k and situacao <> 'DESCARTADA' order by (pct - pct_referencia), ordens desc""",
+                new MapSqlParameterSource("c", carga).addValue("f", frente).addValue("k", chave)).stream().map(r -> {
                     Map<String, Object> x = new LinkedHashMap<>(r);
+                    if ("parceiro".equals(r.get("campo_a")) || "parceiro".equals(r.get("campo_b")))
+                        x.put("aviso", "Comparação sem a classificação dos parceiros; pode misturar regulares e especializados.");
                     String d = (String) r.get("destino");
                     x.put("destinoRotulo", d == null ? null : Destino.de(d).map(z -> z.rotulo).orElse(d));
                     return x;
@@ -216,22 +232,31 @@ public class IaService {
         return m;
     }
 
+    /**
+     * Grupos de dois campos que mais se afastam da referencia, dentro dos filtros da barra (docs/16, 2.5). Com a fase no
+     * cruzamento, a referencia e a propria fase: ordem nova tem menos coleta por construcao, entao o grupo so se compara com
+     * as outras ordens da mesma fase.
+     */
     @Transactional
-    void calcular(long carga) {
+    void calcular(long carga, int frente, br.com.eng.recupera.filtro.FiltroParams fp, String chave) {
         int minimo = repo.parametro("AMOSTRA_MINIMA", 30);
+        var fs = br.com.eng.recupera.filtro.FiltroSql.completo(fp, "o");
         var nomes = new ArrayList<>(CAMPOS.keySet());
+        nomes.remove("fase");
+        nomes.add(0, "fase");   // a fase, quando entra, e sempre o campo de referencia
         var grupos = new ArrayList<Map<String, Object>>();
         for (int i = 0; i < nomes.size(); i++) for (int j = i + 1; j < nomes.size(); j++) {
             String a = nomes.get(i), b = nomes.get(j);
+            if (frenteDe(a, b) != frente) continue;
             for (var r : jdbc.queryForList("""
                 with g as (select %s va, %s vb, count(*) n, count(*) filter (where o.coletado) c, count(*) filter (where not o.coletado) ab
-                           from ordem o group by 1, 2),
+                           from ordem o left join parceiro pf on pf.id = o.parceiro_final_id where %s group by 1, 2),
                      ref as (select va, sum(n) n, sum(c) c from g group by 1)
                 select g.va, g.vb, g.n, g.c, g.ab, round(100.0 * g.c / g.n, 1) pct, round(100.0 * ref.c / ref.n, 1) pref
                 from g join ref on ref.va = g.va
                 where g.va is not null and g.vb is not null and g.n >= :min and ref.n > g.n and g.ab > 0
-                  and 100.0 * g.c / g.n <= 100.0 * ref.c / ref.n - 3""".formatted(CAMPOS.get(a)[0], CAMPOS.get(b)[0]),
-                    new MapSqlParameterSource("min", minimo))) {
+                  and 100.0 * g.c / g.n <= 100.0 * ref.c / ref.n - 3""".formatted(CAMPOS.get(a)[0], CAMPOS.get(b)[0], fs.where()),
+                    fs.params().addValue("min", minimo))) {
                 var x = new HashMap<>(r);
                 x.put("a", a);
                 x.put("b", b);
@@ -247,8 +272,12 @@ public class IaService {
             int f = frenteDe(a, b);
             if (porFrente.merge(f, 1, Integer::sum) > 4) continue;
             String va = (String) g.get("va"), vb = (String) g.get("vb");
-            String frase = "Em " + rotulo(b, vb) + ", o grupo \"" + rotulo(a, va) + "\" tem " + g.get("n") + " ordens e "
-                    + pct(g.get("pct")) + " coletadas, contra " + pct(g.get("pref")) + " do mesmo grupo na base inteira.";
+            String onde = fp.comoMapa().isEmpty() ? "na base inteira" : "no recorte filtrado";
+            String frase = "fase".equals(a)
+                    ? "Em " + rotulo(a, va) + ", o grupo \"" + rotulo(b, vb) + "\" tem " + g.get("n") + " ordens e " + pct(g.get("pct"))
+                      + " coletadas, contra " + pct(g.get("pref")) + " de todas as ordens da mesma fase " + onde + "."
+                    : "Em " + rotulo(b, vb) + ", o grupo \"" + rotulo(a, va) + "\" tem " + g.get("n") + " ordens e "
+                      + pct(g.get("pct")) + " coletadas, contra " + pct(g.get("pref")) + " do mesmo grupo " + onde + ".";
             String acao = "Levar à Torre onde a coleta fica abaixo do esperado para este grupo.";
             String destino = "TORRE", origem = "REGRA";
             String doModelo = chamar("Grupo calculado pela ferramenta: " + frase + " Ordens em aberto no grupo: " + g.get("ab")
@@ -261,11 +290,11 @@ public class IaService {
             }
             jdbc.update("""
                 insert into hipotese_gatilho (carga_base_id, frente, campo_a, valor_a, campo_b, valor_b, ordens, coletadas, pct, pct_referencia,
-                                              abertas, frase, acao, destino, origem_texto)
-                values (:c, :f, :a, :va, :b, :vb, :n, :col, :pct, :pref, :ab, :frase, :acao, :d, :o)""",
+                                              abertas, frase, acao, destino, origem_texto, filtros)
+                values (:c, :f, :a, :va, :b, :vb, :n, :col, :pct, :pref, :ab, :frase, :acao, :d, :o, :k)""",
                     new MapSqlParameterSource("c", carga).addValue("f", f).addValue("a", a).addValue("va", va).addValue("b", b).addValue("vb", vb)
                             .addValue("n", g.get("n")).addValue("col", g.get("c")).addValue("pct", g.get("pct")).addValue("pref", g.get("pref"))
-                            .addValue("ab", g.get("ab")).addValue("frase", frase).addValue("acao", acao).addValue("d", destino).addValue("o", origem));
+                            .addValue("ab", g.get("ab")).addValue("frase", frase).addValue("acao", acao).addValue("d", destino).addValue("o", origem).addValue("k", chave));
         }
     }
 

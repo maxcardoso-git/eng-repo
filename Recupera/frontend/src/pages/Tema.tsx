@@ -1,13 +1,17 @@
 import { useState } from 'react'
+import { slugDe } from '../util/situacao'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api, type Sugestoes, type ComportamentoDetalhe, type MetaPonto, type Situacao, type Tema as Dados } from '../api/client'
 import { BarraFiltros } from '../components/BarraFiltros'
 import { ConfirmarEnvio } from '../components/ConfirmarEnvio'
-import { Carregando, Erro, SemBase } from '../components/Estados'
+import { Carregando, DeOndeVem, Erro, SemBase } from '../components/Estados'
 import { useBase } from '../contexto/Base'
 import { useDados } from '../hooks/useDados'
 import { useFiltros } from '../hooks/useFiltros'
 import { fmtInt } from '../util/formato'
+
+/** "Enviar à Torre", "Enviar ao SAP", "Enviar ao Motor de alocação". */
+export const enviarA = (d: string | null | undefined) => !d ? 'Enviar' : /^(SAP|Motor)/.test(d) ? `Enviar ao ${d}` : `Enviar à ${d}`
 import { comRecorte } from './VisaoGeral'
 import { PainelF1 } from './f1/Painel'
 import { PainelF2 } from './f2/Painel'
@@ -102,6 +106,8 @@ function Auditoria({ d, lista }: { d: Dados; lista: (r: Record<string, string>) 
             </div>
           ))}
         </div>
+        <DeOndeVem campos={['DATA_AGENDAMENTO', 'SITUACAO_AGENDAMENTO', 'QTDE_TOT_VISITA', 'COLETADO', 'Aura: data do disparo']} fonte="ordem, contato_aura"
+                   regra="Cada etapa conta as ordens que têm o registro dela na base; as que ficaram são as que não têm a etapa seguinte." />
       </section>
       <section className="secao">
         <h2>O contato chegou antes da visita?</h2>
@@ -113,6 +119,8 @@ function Auditoria({ d, lista }: { d: Dados; lista: (r: Record<string, string>) 
             {['Agendada', 'Surpresa'].map(ag => <tr key={ag}><th>{ag}</th>{celula(ag, 'Com contato antes')}{celula(ag, 'Sem contato antes')}</tr>)}
           </tbody>
         </table>
+        <DeOndeVem campos={['SITUACAO_AGENDAMENTO', 'DATA_VIS1', 'STATUS_COLETA_VIS1', 'COLETADO', 'Aura: data do disparo']} fonte="ordem, contato_aura"
+                   regra="Contato antes: primeiro registro da Aura em dia anterior ao da primeira visita. Comparação observada na base; não prova causa." />
       </section>
     </>
   )
@@ -141,6 +149,8 @@ function Clusterizacao({ d, lista }: { d: Dados; lista: (r: Record<string, strin
         </tbody>
       </table>
       <p className="nota" style={{ marginTop: 10 }}>Os nomes e as regras ficam em Regras e parâmetros. Com base real, os grupos serão revistos.</p>
+      <DeOndeVem campos={['STATUS_COLETA_VIS1', 'Aura: status da primeira resposta', 'COLETADO']} fonte="ordem, contato_aura, comportamento"
+                 regra="Cada ordem entra em um comportamento só, pela primeira resposta à Aura e pelo resultado da primeira visita." />
     </section>
   )
 }
@@ -171,7 +181,9 @@ function Depois({ codigo, lista }: { codigo: string; lista: (r: Record<string, s
           <div><dt>Visita surpresa</dt><dd>{pct(c.quem.surpresa)}</dd></div>
           <div><dt>Domicílio</dt><dd>{pct(c.quem.apartamento)} apartamento, {pct(c.quem.casa)} casa, {pct(c.quem.naoInformado)} não informado</dd></div>
           <div><dt>Região</dt><dd>{c.quem.regioes.map(r => `${r.regiao} ${pct(r.pct)}`).join(', ')}</dd></div>
-          {c.potencial.map(p => <div key={p.tentativa}><dt>Potencial na {p.tentativa}ª visita</dt><dd>{pct(p.coletaram)} de {fmtInt(p.chegaram)} que chegaram nela</dd></div>)}
+          {c.potencial.map(p => <div key={p.tentativa}><dt>Potencial na {p.tentativa === 2 ? 'segunda visita' : p.tentativa === 3 ? 'terceira visita' : 'quarta visita em diante'}</dt>
+            <dd>{pct(p.coletaram)}: {fmtInt(p.coletadas ?? 0)} coletadas de {fmtInt(p.chegaram)} que chegaram nela
+              {p.tentativa >= 4 && <span className="nota-cel">Junta várias tentativas; não é comparável às outras duas.</span>}</dd></div>)}
         </dl>
         <div className="ar-botoes">
           {c.abertas > 0 && <button className="btn btn-claro-p" onClick={() => setPiloto(true)}>Enviar em piloto</button>}
@@ -188,6 +200,7 @@ function Depois({ codigo, lista }: { codigo: string; lista: (r: Record<string, s
 function Funeral({ d, lista, query }: { d: Dados; lista: (r: Record<string, string>) => void; query: string }) {
   const q = query ? `?${query}` : ''
   const sit = (grupo: string) => lista({ situacao: '15', grupo })
+  const [envio, setEnvio] = useState<{ grupo: string; destino: string } | null>(null)
   return (
     <>
       <section className="secao">
@@ -202,6 +215,7 @@ function Funeral({ d, lista, query }: { d: Dados; lista: (r: Record<string, stri
             </div>
           ))}
         </div>
+        <DeOndeVem campos={['DATA_DESCONEXAO', 'COLETADO']} fonte="ordem" regra="Fase pela idade da ordem em meses desde a desconexão; mudam de fase as que completam o limite nos próximos 30 dias." />
       </section>
       <section className="secao">
         <h2>Baixa definitiva: <Num v={d.baixa} onClick={() => lista({ situacao: '15' })} /> ordens em aberto com 25 meses ou mais</h2>
@@ -221,6 +235,8 @@ function Funeral({ d, lista, query }: { d: Dados; lista: (r: Record<string, stri
                 {g.faltas.length > 0 && <p className="sub">Falta: {g.faltas.map(f => `${fmtInt(f.ordens)} ${f.rotulo}`).join(', ')}.</p>}
                 <div className="acoes-linha">
                   <button className="btn btn-o btn-p" onClick={() => sit(g.codigo)}>{g.codigo === 'INCOMPLETO' ? 'Ver o que falta, ordem a ordem' : 'Ver ordens'}</button>
+                  {g.ordens > 0 && g.codigo === 'COMPLETO' && <button className="btn btn-o btn-p" onClick={() => setEnvio({ grupo: g.codigo, destino: 'SAP' })}>Registrar evidência no SAP (simulado)</button>}
+                  {g.ordens > 0 && g.codigo === 'INCOMPLETO' && <button className="btn btn-o btn-p" onClick={() => setEnvio({ grupo: g.codigo, destino: 'TORRE' })}>Enviar à Torre (simulado)</button>}
                   <a className="btn btn-o btn-p" href={api.csvOrdens(comRecorte(query, { situacao: '15', grupo: g.codigo }))} download>Exportar lista</a>
                 </div>
               </div>
@@ -228,6 +244,11 @@ function Funeral({ d, lista, query }: { d: Dados; lista: (r: Record<string, stri
           </div>
         </div>
         {d.textos!.map(t => <p key={t} className="nota">{t}</p>)}
+        <DeOndeVem campos={['QTDE_TOT_VISITA', 'PARCEIRO_INICIAL', 'PARCEIRO_FINAL', 'Aura: data do disparo', 'erro de despacho (log de eventos)']}
+                   fonte="ordem, tentativa, contato_aura, evento" regra="Checklist da baixa definitiva: contato, visitas, parceiros, erro de despacho e divergências. Parâmetros REGUA_N_VISITAS e REGUA_N_PARCEIROS." />
+        {envio && <ConfirmarEnvio situacao={{ numero: 15, nome: envio.grupo === 'COMPLETO' ? 'Baixa definitiva, histórico completo' : 'Baixa definitiva, histórico incompleto',
+          destinoRotulo: envio.destino === 'SAP' ? 'SAP' : 'Torre' } as MetaPonto} query={comRecorte(query, { grupo: envio.grupo })}
+          origem="GATILHO" destinoInicial={envio.destino} aoFechar={() => setEnvio(null)} />}
         <p className="nota"><Link className="lnk" to={`/administracao/regras${q}`}>Regras e parâmetros</Link></p>
       </section>
     </>
@@ -248,14 +269,14 @@ function Gatilhos({ gatilhos, aprovadas, query }: { gatilhos: Situacao[]; aprova
         <tbody>
           {gatilhos.map(s => (
             <tr key={s.numero}>
-              <td><Link className="sit-nome" to={`/ponto/${s.numero}${q}`}>{s.nome}</Link></td>
+              <td><Link className="sit-nome" to={`/situacao/${slugDe(s.numero)}${q}`}>{s.nome}</Link></td>
               <td className="n">{s.aguarda ? <span className="apagado">aguarda a classificação dos parceiros</span>
                 : s.ordens == null ? <span className="apagado">em construção</span>
                   : <Link className="lnk" to={`/ordens?${comRecorte(query, { situacao: s.slug })}`}>{fmtInt(s.contaOrdens ? s.ordens : s.valor ?? s.ordens)}{!s.contaOrdens && s.unidade ? ` ${s.unidade}` : ''}</Link>}</td>
               <td>{s.acao}</td>
               <td>{s.destino}</td>
               <td>{!s.aguarda && s.ordens != null && s.ordens > 0 &&
-                <button className="btn btn-o btn-p" onClick={() => setEnviar(s)}>Enviar à {s.destino}</button>}</td>
+                <button className="btn btn-o btn-p" onClick={() => setEnviar(s)}>{enviarA(s.destino)}</button>}</td>
             </tr>
           ))}
           {aprovadas.map(a => (
@@ -264,11 +285,13 @@ function Gatilhos({ gatilhos, aprovadas, query }: { gatilhos: Situacao[]; aprova
               <td className="n"><Link className="lnk" to={`/ordens?${comRecorte(query, { quadro: 'sugestao', linha: String(a.id), aberto: '1' })}`}>{fmtInt(a.abertas)}</Link></td>
               <td>{a.acao}</td>
               <td>{a.destino}</td>
-              <td>{a.abertas > 0 && <button className="btn btn-o btn-p" onClick={() => setEnviarIa(a)}>Enviar à {a.destino}</button>}</td>
+              <td>{a.abertas > 0 && <button className="btn btn-o btn-p" onClick={() => setEnviarIa(a)}>{enviarA(a.destino)}</button>}</td>
             </tr>
           ))}
         </tbody>
       </table>
+      <DeOndeVem campos={['as regras de cada situação, em Regras e parâmetros']} fonte="ordem, tentativa, contato_aura, ocorrencia_toolbox"
+                 regra="Cada gatilho é uma situação com regra fixa e parâmetros preliminares; o número é de ordens em aberto que atendem a regra hoje." />
       {enviar && <ConfirmarEnvio situacao={{ numero: enviar.numero, nome: enviar.nome, destinoRotulo: enviar.destino } as MetaPonto}
                                  query={query} origem="GATILHO" aoFechar={() => setEnviar(null)} />}
       {enviarIa && <ConfirmarEnvio situacao={{ numero: 10, nome: enviarIa.nome, destinoRotulo: enviarIa.destino } as MetaPonto}
@@ -281,7 +304,7 @@ function Gatilhos({ gatilhos, aprovadas, query }: { gatilhos: Situacao[]; aprova
 /** Sugestoes da IA para avaliar (docs/15, secao 9.4): grupos calculados pela ferramenta; so vira gatilho com aprovacao. */
 function SugestoesIa({ frente, query }: { frente: 1 | 2 | 3; query: string }) {
   const [versao, setVersao] = useState(0)
-  const { dados: s, erro } = useDados<Sugestoes>(() => api.sugestoes(frente), `${frente}|${versao}`)
+  const { dados: s, erro } = useDados<Sugestoes>(() => api.sugestoes(frente, query), `${frente}|${query}|${versao}`)
   const decidir = async (id: number, d: 'aprovar' | 'descartar') => { await api.decidirSugestao(id, d); setVersao(v => v + 1) }
   if (erro) return null
   return (
@@ -296,7 +319,8 @@ function SugestoesIa({ frente, query }: { frente: 1 | 2 | 3; query: string }) {
           <tbody>
             {s.sugestoes.map(g => (
               <tr key={g.id}>
-                <td>{g.frase}{g.situacao === 'APROVADA' && <span className="etiqueta" style={{ marginLeft: 8 }}>gatilho, sugerido pela IA</span>}</td>
+                <td>{g.frase}{g.situacao === 'APROVADA' && <span className="etiqueta" style={{ marginLeft: 8 }}>gatilho, sugerido pela IA</span>}
+                  {g.aviso && <span className="nota-cel">{g.aviso}</span>}</td>
                 <td className="n"><Link className="lnk" to={`/ordens?${comRecorte(query, { quadro: 'sugestao', linha: String(g.id), aberto: '1' })}`}>{fmtInt(g.abertas)}</Link></td>
                 <td>{g.acao}</td>
                 <td>{g.destinoRotulo}</td>
@@ -312,6 +336,8 @@ function SugestoesIa({ frente, query }: { frente: 1 | 2 | 3; query: string }) {
           </tbody>
         </table>
       )}
+      <DeOndeVem campos={['comportamento', 'CLUSTER', 'PARCEIRO_FINAL', 'SITUACAO_CLIENTE', 'SITUACAO_AGENDAMENTO', 'COMPLEMENTO', 'DATA_DESCONEXAO', 'COLETADO']}
+                 fonte="ordem, hipotese_gatilho" regra="Cruzamentos de dois campos, dentro dos filtros, com pelo menos AMOSTRA_MINIMA ordens e coleta 3 p.p. ou mais abaixo da referência. Com a fase, a referência é a própria fase." />
       {s && !s.comModelo && <p className="nota">{'Leitura automática indisponível agora: as frases saem por regra.'}</p>}
     </section>
   )

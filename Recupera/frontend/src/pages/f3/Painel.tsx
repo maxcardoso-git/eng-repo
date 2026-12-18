@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { slugDe } from '../../util/situacao'
 import { api } from '../../api/client'
 import { BarraFiltros } from '../../components/BarraFiltros'
 import { Cabecalho } from '../../components/Cabecalho'
@@ -79,7 +80,7 @@ export function PainelF3() {
               </dl>
               <div className="acoes-linha">
                 <Link className="btn" to={`/ponto/11/lista${q}`}>Ver as {fmtInt(fe.abertas)} abertas</Link>
-                <Link className="lnk" to={`/ponto/11${q}`}>O que distingue as que fecham no mês</Link>
+                <Link className="lnk" to={`/situacao/${slugDe(11)}${q}`}>O que distingue as que fecham no mês</Link>
               </div>
             </div>
             <div>

@@ -188,13 +188,14 @@ export type RespostaAgente = {
   pergunta: string; resposta: string; modo: 'REGRA' | 'MODELO'; rotuloModo: string; intencao: string
   campos: string[]; fontes: string[]; links: { rotulo: string; para: string }[]; ordens: string[]
   aguardando: AguardandoAgente | null; aviso: string | null; todaBase: boolean
+  tabela?: { colunas: string[]; linhas: string[][]; mostrar: string; abrir: string; exportar: string; ordens?: number } | null
   filtros: Record<string, string[]>; dataCorte: string | null; cargaEm: string | null
 }
 export type AtalhosAgente = {
   frente: number; atalhos: { pergunta: string; sobre: string }[]; aguardando: AguardandoAgente | null
   modo: 'REGRA' | 'MODELO'; rotuloModo: string; ordens?: number; filtros: Record<string, string[]>; dataCorte: string | null
 }
-export type Sugestao = { id: number; campo_a: string; valor_a: string; campo_b: string; valor_b: string; ordens: number; coletadas: number
+export type Sugestao = { id: number; aviso?: string; campo_a: string; valor_a: string; campo_b: string; valor_b: string; ordens: number; coletadas: number
   pct: number; pct_referencia: number; abertas: number; frase: string; acao: string | null; destino: string | null; destinoRotulo: string | null
   origem_texto: string; situacao: 'PENDENTE' | 'APROVADA' | 'DESCARTADA'; decidida_por: string | null }
 export type Sugestoes = { sugestoes: Sugestao[]; aviso: string; comModelo: boolean }
@@ -368,7 +369,7 @@ export type Tema = Rodape & { frente: 1 | 2 | 3; titulo: string; gatilhos: Situa
 export type ComportamentoDetalhe = { codigo: string; nome: string; abertas: number; conclusao: string | null; aviso: string; campos: string[]
   passos: { passo: string; nome: string; ordens: number; coletadas: number | null; visitasPorColeta: number | null; contatosPorColeta: number | null }[]
   quem: { involuntaria: number | null; surpresa: number | null; apartamento: number | null; casa: number | null; naoInformado: number | null; regioes: { regiao: string; pct: number | null }[] }
-  potencial: { tentativa: number; chegaram: number; coletaram: number | null }[] }
+  potencial: { tentativa: number; chegaram: number; coletaram: number | null; coletadas?: number }[] }
 export type Situacoes = { temas: { frente: 1 | 2 | 3; tema: string; situacoes: Situacao[] }[]; dataCorte: string | null }
 export type ColunaPropria = { chave: string; rotulo: string; tipo: 'data' | 'n' | 'simnao' | 'texto' }
 export type LinhaOrdem = { ordem: string; desconexao: string | null; cidade: string | null; uf: string | null; parceiroAtual: string | null
@@ -505,7 +506,7 @@ export const api = {
   agente: (frente: 1 | 2 | 3, pergunta: string, query: string, tela?: string) =>
     pedir<RespostaAgente>('POST', `/api/f${frente}/agente?${query}`, { pergunta, tela }),
   leituraOrdem: (id: string) => get<{ texto: string; origem: string; guardada: boolean }>(`/api/ordens/${encodeURIComponent(id)}/leitura`),
-  sugestoes: (frente: number) => get<Sugestoes>(`/api/temas/${frente}/sugestoes`),
+  sugestoes: (frente: number, query = '') => get<Sugestoes>(`/api/temas/${frente}/sugestoes${query ? `?${query}` : ''}`),
   decidirSugestao: (id: number, decisao: 'aprovar' | 'descartar') => pedir<{ id: number; situacao: string }>('POST', `/api/sugestoes/${id}/${decisao}`),
   atalhosAgente: (frente: 1 | 2 | 3, query: string) => get<AtalhosAgente>(`/api/f${frente}/agente/atalhos?${query}`),
   rascunhoEnvio: (query: string, pedido: PedidoEnvio) => pedir<RascunhoAgente>('POST', `/api/envios/rascunho?${query}`, pedido),

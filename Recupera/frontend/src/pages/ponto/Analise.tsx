@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { numeroDe } from '../../util/situacao'
+import { enviarA } from '../Tema'
 import { Link, useParams } from 'react-router-dom'
 import { ConfirmarEnvio } from '../../components/ConfirmarEnvio'
 import { api } from '../../api/client'
@@ -23,7 +25,8 @@ const PAINEL: Record<number, string> = { 1: '/f1', 2: '/f2', 3: '/f3' }
  * recomendada com "Ver lista", como medimos e o que falta. Comparacao de base vem com o aviso fixo de que nao prova causa.
  */
 export function AnalisePonto() {
-  const n = Number(useParams().n)
+  const prm = useParams()
+  const n = numeroDe(prm.slug ?? prm.n)
   const { query } = useFiltros()
   const { estado } = useBase()
   const opcoes = useOpcoes({ grupo: GRUPOS_DO_PONTO[n] ?? [] })
@@ -61,7 +64,7 @@ export function AnalisePonto() {
           </div>
         )}
         <Link className="btn" to={`/ponto/${n}/lista${q}`}>Ver ordens{d.lista != null ? ` (${fmtInt(d.lista)})` : ''}</Link>
-        {p.destinoRotulo && d.lista ? <button className="btn btn-o" onClick={() => setEnviar(true)}>Enviar à {p.destinoRotulo}</button> : null}
+        {p.destinoRotulo && d.lista ? <button className="btn btn-o" onClick={() => setEnviar(true)}>{enviarA(p.destinoRotulo)}</button> : null}
         <Link className="btn btn-o" to={`/f${p.frente}/agente`} state={{ pergunta: `Explique a situação "${p.nome}".` }}>Perguntar ao agente</Link>
       </Cabecalho>
       <p className="nota">Comparação observada na base. Indica onde olhar; não prova causa.</p>

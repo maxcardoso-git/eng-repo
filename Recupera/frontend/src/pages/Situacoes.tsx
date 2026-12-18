@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { slugDe } from '../util/situacao'
 import { api, type Situacao } from '../api/client'
 import { Carregando, Erro, SemBase } from '../components/Estados'
 import { useBase } from '../contexto/Base'
@@ -41,7 +42,7 @@ export function Situacoes() {
             <tbody>
               {t.situacoes.map(s => (
                 <tr key={s.numero}>
-                  <td><Link className="sit-nome" to={`/ponto/${s.numero}${q}`}>{s.nome}</Link></td>
+                  <td><Link className="sit-nome" to={`/situacao/${slugDe(s.numero)}${q}`}>{s.nome}</Link></td>
                   <td className="n"><Quantidade s={s} query={query} /></td>
                   <td>{s.acao}</td>
                   <td>{s.destino}</td>
@@ -58,6 +59,6 @@ export function Situacoes() {
 function Quantidade({ s, query }: { s: Situacao; query: string }) {
   if (s.aguarda) return <span className="apagado">{s.aguarda}</span>
   if (s.ordens == null) return <span className="apagado">em construção</span>
-  if (!s.contaOrdens) return <Link to={`/ponto/${s.numero}${query ? `?${query}` : ''}`}>{fmtInt(s.valor ?? 0)} {s.unidade}</Link>
+  if (!s.contaOrdens) return <Link to={`/situacao/${slugDe(s.numero)}${query ? `?${query}` : ''}`}>{fmtInt(s.valor ?? 0)} {s.unidade}</Link>
   return <Link to={`/ordens?${comRecorte(query, { situacao: s.slug })}`}>{fmtInt(s.ordens)}</Link>
 }

@@ -1,4 +1,5 @@
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { slugDe } from '../../util/situacao'
 import { api, type CelulaScore, type DimensaoP9, type LinhaScore } from '../../api/client'
 import { BarraFiltros } from '../../components/BarraFiltros'
 import { Cabecalho } from '../../components/Cabecalho'
@@ -30,7 +31,8 @@ function Abas({ aba }: { aba: 'scorecard' | 'realocacao' | 'troca' }) {
   const ir = (a: string) => {
     const n = new URLSearchParams(sp)
     n.delete('grupo')
-    if (a === 'scorecard') n.delete('aba'); else n.set('aba', a)
+    n.set('aba', 'parceiros')
+    if (a === 'scorecard') n.delete('sub'); else n.set('sub', a)
     setSp(n)
   }
   return (
@@ -50,7 +52,7 @@ function Abas({ aba }: { aba: 'scorecard' | 'realocacao' | 'troca' }) {
 
 export function ParceirosF2() {
   const [sp] = useSearchParams()
-  return sp.get('aba') === 'realocacao' ? <RealocacaoF2 /> : sp.get('aba') === 'troca' ? <TrocaF2 /> : <ScorecardF2 />
+  return sp.get('sub') === 'realocacao' ? <RealocacaoF2 /> : sp.get('sub') === 'troca' ? <TrocaF2 /> : <ScorecardF2 />
 }
 
 type LinhaTroca = { parceiro: string; visitas: number; taxa: number; fora: number; semCoordenadas: number; isc: number; comAmostra: boolean }
@@ -109,11 +111,10 @@ function RealocacaoF2() {
     <>
       <BarraFiltros chaves={CHAVES_F2.filter(c => c !== 'perfil')} opcoes={opcoes}
                     dica="Nesta aba, Parceiro é o parceiro inicial da ordem. Clique num cluster para filtrar." />
-      <Cabecalho trilha={<><Link to={`/f2${q}`}>Painel</Link><span aria-hidden="true">/</span><b>Parceiros</b></>}
-                 sobre="Frente 2 · Ponto 08 · Parceiros" titulo="Troca de parceiro mais cedo"
-                 texto="Nas ordens com duas ou mais visitas na janela regular, a coleta pela visita em que o parceiro mudou. Mudar para parceiro especializado é transição (ponto 14), não realocação.">
+      <Cabecalho titulo="Troca de parceiro mais cedo"
+                 texto="Nas ordens com duas ou mais visitas na janela regular, a coleta pela visita em que o parceiro mudou. Mudar para parceiro especializado é transição para o especializado, não realocação.">
         {d?.cartao && <div className="cab-numero"><b>{fmtInt(d.cartao.valor)}</b><span>{d.cartao.unidade} {d.cartao.rotulo}</span></div>}
-        <Link className="btn btn-o" to={`/ponto/8${q}`}>Análise do ponto 08</Link>
+        <Link className="btn btn-o" to={`/situacao/${slugDe(8)}${q}`}>Análise da situação</Link>
       </Cabecalho>
       <Abas aba="realocacao" />
       {!d && <Carregando linhas={8} rotulo="Carregando a realocação" />}
@@ -130,7 +131,7 @@ function RealocacaoF2() {
               {(d.quadros ?? []).map(qd => <QuadroDePonto key={qd.id} q={qd} chavesValidas={CHAVES} />)}
             </div>
             <div className="acoes-linha">
-              <Link className="btn" to={`/ponto/8/lista${q}`}>Ver lista do ponto 08{d.lista != null ? ` (${fmtInt(d.lista)})` : ''}</Link>
+              <Link className="btn" to={`/ponto/8/lista${q}`}>Ver lista{d.lista != null ? ` (${fmtInt(d.lista)})` : ''}</Link>
               <span className="sub">Ordens na janela regular com duas ou mais visitas sem sucesso do mesmo parceiro, abaixo da mediana do cluster.</span>
             </div>
             <Origem campos={d.campos} regra={d.regra} fonte={d.fonte} />
@@ -181,11 +182,10 @@ function ScorecardF2() {
     <>
       <BarraFiltros chaves={CHAVES_F2.filter(c => c !== 'perfil')} opcoes={opcoes}
                     dica="Nesta tela, Parceiro é a transportadora que registrou a ocorrência na cerca. Clique num número para ver as ocorrências." />
-      <Cabecalho trilha={<><Link to={`/f2${q}`}>Painel</Link><span aria-hidden="true">/</span><b>Parceiros</b></>}
-                 sobre="Frente 2 · Ponto 09 · Parceiros" titulo="Parceiro fora do padrão"
+      <Cabecalho titulo="Parceiro fora do padrão"
                  texto={`Cerca eletrônica por parceiro e cluster, ${d.periodo.rotulo}. Destaque: mais de ${d.limiar} pontos acima da mediana do cluster, com base de ${d.amostraMinima} ou mais.`}>
         <div className="cab-numero"><b>{fmtInt(d.destaques.length)}</b><span>{d.destaques.length === 1 ? 'destaque' : 'destaques'} no período</span></div>
-        <Link className="btn btn-o" to={`/ponto/9${query ? `?${query}` : ''}`}>Análise do ponto 09</Link>
+        <Link className="btn btn-o" to={`/situacao/${slugDe(9)}${query ? `?${query}` : ''}`}>Análise da situação</Link>
       </Cabecalho>
 
       <Abas aba="scorecard" />

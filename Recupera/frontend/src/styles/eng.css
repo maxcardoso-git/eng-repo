@@ -1189,6 +1189,7 @@ td.nota-cel { display: table-cell; }
   border: 1px solid var(--ink); border-left: 2px solid var(--pink); padding: 9px 12px; font-size: 12.5px; }
 .topo-agente { display: inline-flex; align-items: center; gap: 9px; height: 36px; padding: 0 15px; border: 1px solid var(--paper); color: var(--paper);
   text-decoration: none; font-weight: 700; font-size: 13px; white-space: nowrap; transition: background var(--t), color var(--t); }
+.topo-agente { background: transparent; font-family: inherit; cursor: pointer; }
 .topo-agente i { width: 6px; height: 6px; border-radius: 50%; background: var(--pink-d); }
 .topo-agente:hover, .topo-agente.on { background: var(--paper); color: var(--ink); }
 .usuario { position: relative; }
@@ -1629,3 +1630,6 @@ th[aria-sort='ascending'] .th-ordem, th[aria-sort='descending'] .th-ordem { colo
 .mapa-tela b { display: block; margin-bottom: 6px; }
 .mapa-tela span { color: #5E5E5E; font-size: 14px; }
 .mapa-tela:hover b { color: #C51B88; }
+
+/* tabela da resposta do agente (docs/16, 2.1) */
+.ag-tab { margin: 10px 0; font-size: 12.5px; }

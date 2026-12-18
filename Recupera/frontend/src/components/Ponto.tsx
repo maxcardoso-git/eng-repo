@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { slugDe } from '../util/situacao'
 import { Link } from 'react-router-dom'
 import type { Parametro, Quadro, QuadroLinha, ResumoPonto, TipoColuna } from '../api/client'
 import { semChaves, useFiltros, type Chave } from '../hooks/useFiltros'
@@ -43,7 +44,7 @@ export function CartaoDePonto({ p }: { p: ResumoPonto }) {
       <p className="cartao-rot">{p.cartao.rotulo}</p>
       <p className="cartao-nota">{p.cartao.nota}</p>
       <div className="cartao-acoes">
-        <Link className="btn btn-p" to={`/ponto/${p.numero}${sufixo}`}>Abrir análise</Link>
+        <Link className="btn btn-p" to={`/situacao/${slugDe(p.numero)}${sufixo}`}>Abrir análise</Link>
         <Link className="lnk" to={`/ponto/${p.numero}/lista${sufixo}`}>Ver lista{p.lista != null ? ` (${fmtInt(p.lista)})` : ''}</Link>
       </div>
     </article>

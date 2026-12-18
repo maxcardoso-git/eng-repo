@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { api, type AtalhosAgente, type RespostaAgente } from '../api/client'
 import { useBase } from '../contexto/Base'
 import { rotuloValor, type Chave } from '../hooks/useFiltros'
-import { fmtDia } from '../util/formato'
+import { fmtDia, fmtInt } from '../util/formato'
 import { Janela } from './Janela'
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -47,9 +47,9 @@ export function PainelAgente({ frente, tela, query, filtros, aoFechar }:
         <button className="btn" disabled={enviando || !pergunta.trim()}>{enviando ? 'Pensando…' : 'Perguntar'}</button>
       </form>
       {erro && <p className="aviso" role="alert">{erro}</p>}
-      {respostas.length === 0 && atalhos && atalhos.atalhos.length > 0 && (
+      {atalhos && atalhos.atalhos.length > 0 && (
         <ul className="ag-atalhos">
-          {atalhos.atalhos.slice(0, 5).map(a => <li key={a.pergunta}><button className="lnk" onClick={() => perguntar(a.pergunta)}>{a.pergunta}</button></li>)}
+          {atalhos.atalhos.slice(0, respostas.length ? 3 : 5).map(a => <li key={a.pergunta}><button className="lnk" onClick={() => perguntar(a.pergunta)}>{a.pergunta}</button></li>)}
         </ul>
       )}
       {respostas.map((r, i) => (
@@ -57,8 +57,19 @@ export function PainelAgente({ frente, tela, query, filtros, aoFechar }:
           <p className="ag-p">{r.pergunta}</p>
           <p className="ag-r">{r.resposta}</p>
           {r.aviso && <p className="nota">{r.aviso}</p>}
+          {r.tabela && <>
+            <table className="t ag-tab">
+              <thead><tr>{r.tabela.colunas.map((c, j) => <th key={c} className={j ? 'n' : ''}>{c}</th>)}</tr></thead>
+              <tbody>{r.tabela.linhas.map((l, j) => <tr key={j}>{l.map((v, x) => <td key={x} className={x ? 'n' : ''}>{v}</td>)}</tr>)}</tbody>
+            </table>
+            <div className="acoes-linha">
+              <Link className="btn btn-o btn-p" to={r.tabela.mostrar} onClick={aoFechar}>Mostrar na tela</Link>
+              <Link className="btn btn-o btn-p" to={r.tabela.abrir} onClick={aoFechar}>Abrir as ordens</Link>
+              <a className="btn btn-o btn-p" href={api.csvOrdens(r.tabela.exportar)} download>Exportar</a>
+            </div>
+          </>}
           {r.links.length > 0 && <p>{r.links.map(l => <Link key={l.para} className="lnk" to={l.para} onClick={aoFechar}>{l.rotulo}</Link>)}</p>}
-          <p className="nota">Origem: {r.fontes.join(', ') || 'base por ordem'}; {r.todaBase ? 'base inteira' : chips.length ? `filtro ${chips.join(', ')}` : 'sem filtro'};
+          <p className="nota">Origem: {r.fontes.join(', ') || 'base por ordem'}{estado?.dataCorte ? `, dados até ${fmtDia(estado.dataCorte)}` : ''}{estado?.tipo === 'FICTICIA' ? ', base fictícia' : ''}; {r.tabela?.ordens != null ? `${fmtInt(r.tabela.ordens)} ordens; ` : ''}{r.todaBase ? 'base inteira' : chips.length ? `filtro ${chips.join(', ')}` : 'sem filtro'};
             {r.ordens.length ? ` ${r.ordens.length} ordens citadas;` : ''} campos {r.campos.join(', ')}. {r.rotuloModo}.</p>
         </article>
       ))}

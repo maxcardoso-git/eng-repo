@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { slugDe } from '../../util/situacao'
 import { api } from '../../api/client'
 import { BarraFiltros } from '../../components/BarraFiltros'
 import { Cabecalho } from '../../components/Cabecalho'
@@ -138,8 +139,8 @@ export function CurvaF3() {
               depois da transição inclui ordens ainda na fase especializada.</p>
             <AvisoObservado />
             <div className="acoes-linha">
-              <Link className="btn" to={`/ponto/14/lista${q}`}>Ver lista do ponto 14 ({fmtInt(d.lista)})</Link>
-              <Link className="lnk" to={`/ponto/14${q}`}>Análise do ponto 14</Link>
+              <Link className="btn" to={`/ponto/14/lista${q}`}>Ver lista ({fmtInt(d.lista)})</Link>
+              <Link className="lnk" to={`/situacao/${slugDe(14)}${q}`}>Análise da situação</Link>
             </div>
             <Origem campos={d.campos ?? []} regra={d.regra} fonte={d.fonte} />
           </section>

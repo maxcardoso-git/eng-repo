@@ -1,4 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { PontoAntigo } from './pages/ListaOrdens'
 import { SessaoProvider, RequerSessao } from './contexto/Sessao'
 import { BaseProvider } from './contexto/Base'
 import { Shell } from './components/Shell'
@@ -60,13 +61,14 @@ export default function App() {
               <Route path="f1/agente" element={<Agente key="f1" frente={1} />} />
               <Route path="f2" element={<Tema key="f2" frente={2} />} />
               <Route path="f2/perfil/:codigo" element={<PerfilF2 />} />
-              <Route path="f2/parceiros" element={<ParceirosF2 />} />
+              <Route path="f2/parceiros" element={<Navigate to="/f2?aba=parceiros" replace />} />
               <Route path="f2/agente" element={<Agente key="f2" frente={2} />} />
               <Route path="f3" element={<Tema key="f3" frente={3} />} />
               <Route path="f3/regua" element={<ReguaF3 />} />
               <Route path="f3/curva" element={<CurvaF3 />} />
               <Route path="f3/agente" element={<Agente key="f3" frente={3} />} />
-              <Route path="ponto/:n" element={<AnalisePonto />} />
+              <Route path="situacao/:slug" element={<AnalisePonto />} />
+              <Route path="ponto/:n" element={<PontoAntigo />} />
               <Route path="ponto/:n/lista" element={<ListaDoPonto />} />
               <Route path="ordem/:id" element={<Ordem />} />
               <Route path="acoes" element={<AcoesRegistradas />} />

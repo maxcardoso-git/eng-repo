@@ -21,7 +21,8 @@ public class AgenteController {
     public Map<String, Object> leitura(@PathVariable String id) { return ia.leitura(id); }
 
     @GetMapping("/api/temas/{frente}/sugestoes")
-    public Map<String, Object> sugestoes(@PathVariable int frente) { return ia.sugestoes(frente); }
+    public Map<String, Object> sugestoes(@PathVariable int frente, @org.springframework.web.bind.annotation.RequestParam
+            org.springframework.util.MultiValueMap<String, String> q) { return ia.sugestoes(frente, q); }
 
     @PostMapping("/api/sugestoes/{id}/{decisao}")
     public Map<String, Object> decidir(@PathVariable long id, @PathVariable String decisao, java.security.Principal quem) {

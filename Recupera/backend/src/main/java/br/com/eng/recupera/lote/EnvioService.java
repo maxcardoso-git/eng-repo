@@ -136,7 +136,8 @@ public class EnvioService {
         if (p == null) throw new RecusaCarga(HttpStatus.NOT_FOUND, "A lista desta situação ainda está em construção.");
         if (!pontos.parceirosClassificados() && PontoService.dependeDoTipoDeParceiro(meta))
             throw new RecusaCarga(HttpStatus.CONFLICT, "Esta situação aguarda a classificação dos parceiros pela Vivo. Sem ela, não há lista para enviar.");
-        Destino d = Destino.de((String) meta.get("destino")).orElseThrow(() -> new IllegalStateException("Destino desconhecido."));
+        Destino d = Destino.de(pedido.destino() != null ? pedido.destino() : (String) meta.get("destino"))
+                .orElseThrow(() -> new IllegalStateException("Destino desconhecido."));
         boolean avulsa = pedido.ordens() != null && !pedido.ordens().isEmpty();
         List<String> lista;
         if (avulsa) {

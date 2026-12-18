@@ -50,7 +50,11 @@ public class TemaController {
         m.put("gatilhos", pontos.situacoes(c).stream().filter(s -> Objects.equals(s.get("frente"), frente)).toList());
         switch (frente) {
             case 1 -> auditoria(m, f);
-            case 2 -> m.put("comportamentos", comportamentos(f));
+            case 2 -> {
+                m.put("comportamentos", comportamentos(f));
+                m.put("enriquecimento", List.of("Plano e tempo de casa do cliente e outros produtos ativos (cadastro, pelo CPF)",
+                        "Contatos alternativos (Golden Record)", "Custo por visita e por parceiro", "Lista de lojas, para medir proximidade"));
+            }
             default -> funeral(m, f);
         }
         m.put("aprovadas", aprovadas(frente, f));
@@ -255,9 +259,10 @@ public class TemaController {
         m.put("abertas", n(comp.get("abertas")));
         var pot = new ArrayList<Map<String, Object>>();
         for (var x : jdbc.queryForList(b + """
-            select t.numero k, count(*) n, count(*) filter (where t.sucesso) s from tentativa t join b on b.id = t.ordem_id
-            where t.fonte = 'BI' and t.numero between 2 and 4 group by 1 order by 1""", p))
-            pot.add(Map.of("tentativa", n(x.get("k")), "chegaram", n(x.get("n")), "coletaram", pct(n(x.get("s")), n(x.get("n")))));
+            select least(t.numero, 4) k, count(*) n, count(*) filter (where t.sucesso) s from tentativa t join b on b.id = t.ordem_id
+            where t.fonte = 'BI' and t.numero >= 2 group by 1 order by 1""", p))
+            pot.add(Map.of("tentativa", n(x.get("k")), "chegaram", n(x.get("n")), "coletadas", n(x.get("s")),
+                    "coletaram", pct(n(x.get("s")), n(x.get("n")))));
         m.put("potencial", pot);
         m.put("aviso", "É o que a base mostra sobre o passado. Não prova que um passo causa mais coleta que outro. Para confirmar, a ação sai em piloto.");
         m.put("campos", List.of("CANAL_RETENCAO", "DATA_VIS2", "EMPRESA_VIS1", "EMPRESA_VIS2", "QTDE_TOT_VISITA", "QTDE_CONTATO_CLIENTE", "COLETADO"));

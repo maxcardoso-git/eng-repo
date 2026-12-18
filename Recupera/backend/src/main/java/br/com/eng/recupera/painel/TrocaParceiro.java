@@ -10,7 +10,7 @@ import java.util.*;
 
 /**
  * Sugestao de parceiro na troca (docs/15, secao 5.11). Por regiao (CLUSTER) e parceiro, visitas com coleta divididas pelo
- * total de visitas, pelo relatorio da cerca eletronica. Entram so parceiros com a amostra minima na regiao; o parceiro atual
+ * total de visitas na janela regular (onde a troca acontece; o especializado entra depois dela), pelo relatorio da cerca eletronica. Entram so parceiros com a amostra minima na regiao; o parceiro atual
  * da ordem nao e sugerido. A sugestao leva sempre a taxa e as visitas do sugerido e do atual e os alertas do sugerido na
  * regiao. O portal nao troca parceiro: o destino e o motor de alocacao.
  */
@@ -36,7 +36,7 @@ public class TrocaParceiro {
                    count(*) filter (where coalesce(t.insucesso, false) and o.data_coleta >= t.ocorrido_em::date
                                     and o.data_coleta <= t.ocorrido_em::date + :dias) isc
             from ocorrencia_toolbox t join ordem o on o.id = t.ordem_id left join parceiro p on p.id = t.parceiro_id
-            where coalesce(t.motivo_normalizado, '') <> 'ENTREGUE_CD' and o.cluster is not null
+            where coalesce(t.motivo_normalizado, '') <> 'ENTREGUE_CD' and o.cluster is not null and t.ocorrido_em < o.data_desconexao + make_interval(months => (select cast(param_num('JANELA_REGULAR_MESES') as int)) + 1)
               and (cast(:regiao as text) is null or o.cluster = :regiao)
             group by 1, 2 order by 1, 5 desc, 3 desc""", new MapSqlParameterSource("dias", dias).addValue("regiao", regiao));
     }
@@ -56,7 +56,7 @@ public class TrocaParceiro {
         m.put("minimo", min);
         m.put("texto", TEXTO);
         m.put("aviso", SEM_CLASSIFICACAO);
-        m.put("regra", "Visitas com coleta divididas pelo total de visitas, por região e parceiro, pelo relatório da cerca eletrônica. "
+        m.put("regra", "Visitas com coleta divididas pelo total de visitas na janela regular, por região e parceiro, pelo relatório da cerca eletrônica. "
                 + "Só é sugerido parceiro com pelo menos " + min + " visitas na região.");
         m.put("campos", List.of("CLUSTER", "Foi Insucesso", "Status", "Transportadora"));
         m.put("fonte", "ocorrencia_toolbox, ordem");

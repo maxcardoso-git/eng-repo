@@ -172,7 +172,7 @@ public class Ponto08 implements AnalisePonto {
                            round(100.0 * count(*) filter (where not coalesce(t.insucesso, false)) / count(*), 1) taxa
                     from ocorrencia_toolbox t join ordem o on o.id = t.ordem_id join parceiro p on p.id = t.parceiro_id
                     where coalesce(t.motivo_normalizado, '') <> 'ENTREGUE_CD' and coalesce(p.tipo, '') <> 'ESPECIALIZADO'
-                      and o.cluster is not null
+                      and o.cluster is not null and t.ocorrido_em < o.data_desconexao + make_interval(months => (select cast(param_num('JANELA_REGULAR_MESES') as int)) + 1)
                     group by 1, 2 having count(*) >= (select param_num('AMOSTRA_MINIMA'))) x) r
         where rk <= 2 group by cluster""";
 

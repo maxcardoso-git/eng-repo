@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { slugDe } from '../../util/situacao'
 import { Link } from 'react-router-dom'
 import { api, type PerfilRegua, type VisitaCurva } from '../../api/client'
 import { BarraFiltros } from '../../components/BarraFiltros'
@@ -187,8 +188,8 @@ export function ReguaF3() {
               ({fmtInt(d.geral?.ordens)} ordens). A base traz as três primeiras visitas e a última: visitas do meio sem data só contam quando a última
               cai dentro da janela.</p>
             <div className="acoes-linha">
-              <Link className="btn" to={listaDe(consulta, 12)}>Ver lista do ponto 12 ({fmtInt(d.lista)})</Link>
-              <Link className="lnk" to={`/ponto/12${q}`}>Análise do ponto 12</Link>
+              <Link className="btn" to={listaDe(consulta, 12)}>Ver lista ({fmtInt(d.lista)})</Link>
+              <Link className="lnk" to={`/situacao/${slugDe(12)}${q}`}>Análise da situação</Link>
             </div>
             <Origem campos={d.campos ?? []} regra={d.regra} fonte={d.fonte} />
           </section>

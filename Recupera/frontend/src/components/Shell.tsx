@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { numeroDe } from '../util/situacao'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
 import { useSessao } from '../contexto/Sessao'
@@ -43,8 +44,9 @@ export function Shell() {
   // uma lista de tema (estado da navegacao) tambem
   const busca = new URLSearchParams(loc.search)
   const sit = caminho === '/ordens' ? busca.get('situacao') : null
-  const ponto = /^\/ponto\/(\d+)/.exec(caminho)?.[1] ?? (caminho.startsWith('/ordem/') ? busca.get('ponto') : null)
-    ?? (sit && /^\d+$/.test(sit) ? sit : null)
+  const numSit = /^\/situacao\/([^/]+)/.exec(caminho)?.[1]
+  const ponto = (numSit ? String(numeroDe(numSit)) : null) ?? (caminho.startsWith('/ordem/') ? busca.get('ponto') : null)
+    ?? (sit && !Number.isNaN(numeroDe(sit)) ? String(numeroDe(sit)) : null)
   const veioDe = (loc.state as { temaDestino?: string } | null)?.temaDestino
   const frente = ponto && Number(ponto) >= 1 ? FRENTES[Math.min(2, Math.floor((Number(ponto) - 1) / 5))]
     : FRENTES.find(f => caminho === f.raiz || caminho.startsWith(f.raiz + '/') || (caminho.startsWith('/ordem') && veioDe === f.raiz))
@@ -60,7 +62,7 @@ export function Shell() {
   }, [frente, caminho])
 
   const tela = caminho === '/' ? 'Visão geral' : caminho.startsWith('/ordens') ? 'Lista de ordens' : caminho.startsWith('/ordem/') ? `Ordem ${decodeURIComponent(caminho.slice(7))}`
-    : caminho.startsWith('/acoes') ? 'Ações registradas' : caminho.startsWith('/ponto/') ? 'Análise da situação' : caminho.startsWith('/administracao') ? 'Administração'
+    : caminho.startsWith('/acoes') ? 'Ações registradas' : caminho.startsWith('/situacao/') ? 'Análise da situação' : caminho.startsWith('/administracao') ? 'Administração'
       : frente ? `${frente.nome}${new URLSearchParams(loc.search).get('aba') ? `, aba ${new URLSearchParams(loc.search).get('aba')}` : ''}` : document.title
 
   return (
@@ -90,14 +92,6 @@ export function Shell() {
 
       {agenteAberto && <PainelAgente frente={(frente?.n ?? 1) as 1 | 2 | 3} tela={tela} query={query} filtros={filtros as Record<string, string[]>} aoFechar={() => setAgenteAberto(false)} />}
       <FiltrosTopo />
-
-      {frente && !caminho.endsWith('/agente') && (
-        <div className="contexto">
-          <nav className="abas" aria-label={`Telas de ${frente.nome}`}>
-            {frente.telas.map(t => <NavLink key={t.para} to={`${t.para}${q}`} end>{t.rotulo}</NavLink>)}
-          </nav>
-        </div>
-      )}
 
       <main id="conteudo" className="conteudo" key={caminho}>
         <Outlet />

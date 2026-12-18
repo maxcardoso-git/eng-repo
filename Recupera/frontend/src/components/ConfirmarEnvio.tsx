@@ -17,11 +17,11 @@ const DESTINOS: [string, string][] = [['AURA', 'Aura'], ['TORRE', 'Torre'], ['SA
 
 /** grupo: envio que nao e situacao. comportamento: as ordens em aberto do comportamento, com o destino escolhido aqui
  *  (docs/15, secao 5.3); sugestao: gatilho sugerido pela IA ja aprovado, com o destino sugerido (secao 9.4). */
-export function ConfirmarEnvio({ situacao, query, ordem, origem, grupo, aoFechar }:
+export function ConfirmarEnvio({ situacao, query, ordem, origem, grupo, destinoInicial, aoFechar }:
   { situacao: MetaPonto; query: string; ordem?: string; origem?: 'LISTA' | 'ORDEM' | 'GATILHO'
-    grupo?: { comportamento?: string; sugestao?: number }; aoFechar: () => void }) {
+    grupo?: { comportamento?: string; sugestao?: number }; destinoInicial?: string; aoFechar: () => void }) {
   const [piloto, setPiloto] = useState(true)
-  const [destino, setDestino] = useState<string | undefined>(grupo?.comportamento ? 'TORRE' : undefined)
+  const [destino, setDestino] = useState<string | undefined>(grupo?.comportamento ? 'TORRE' : destinoInicial)
   const [previa, setPrevia] = useState<PreviaEnvio | null>(null)
   const [texto, setTexto] = useState('')
   const [editado, setEditado] = useState(false)

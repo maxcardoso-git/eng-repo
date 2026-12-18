@@ -1,4 +1,5 @@
 import { Link, useSearchParams } from 'react-router-dom'
+import { slugDe } from '../../util/situacao'
 import { api, type ContatoAntes, type CorteRuptura, type GrupoJornada } from '../../api/client'
 import { BarraFiltros } from '../../components/BarraFiltros'
 import { Cabecalho } from '../../components/Cabecalho'
@@ -190,7 +191,7 @@ export function RupturasF1() {
                 ruptura: falta a Vivo definir a jornada prevista para cada perfil.</p>
               <div className="acoes-linha">
                 <Link className="btn" to={lista(1)}>Ver ordens ({fmtInt(d.listas.p1)})</Link>
-                <Link className="lnk" to={`/ponto/1${query ? `?${query}` : ''}`}>Análise da situação</Link>
+                <Link className="lnk" to={`/situacao/${slugDe(1)}${query ? `?${query}` : ''}`}>Análise da situação</Link>
               </div>
               <Origem campos={d.campos} regra={d.regra1} fonte={d.fonte} />
             </div>
@@ -208,7 +209,7 @@ export function RupturasF1() {
               <AvisoObservado />
               <div className="acoes-linha">
                 <Link className="btn" to={lista(4)}>Ver ordens ({fmtInt(d.listas.p4)})</Link>
-                <Link className="lnk" to={`/ponto/4${query ? `?${query}` : ''}`}>Análise da situação</Link>
+                <Link className="lnk" to={`/situacao/${slugDe(4)}${query ? `?${query}` : ''}`}>Análise da situação</Link>
               </div>
               <Origem campos={d.campos} regra={d.regra4} fonte={d.fonte} />
             </div>
