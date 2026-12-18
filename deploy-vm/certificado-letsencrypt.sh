@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Troca o certificado autoassinado do domínio pelo Let's Encrypt. Pré-requisitos: o DNS do domínio
 # apontando para a VM (sem proxy na frente) e a porta 80 liberada no firewall do GCP.
-# O acesso pelo IP continua com o autoassinado. A renovação é automática (timer do certbot).
+# A renovação é automática (timer do certbot). O acesso pelo IP é recusado (nginx/pocs-vivo.conf).
 #   sudo deploy-vm/certificado-letsencrypt.sh [email-para-avisos]
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "Rode com sudo." >&2; exit 1; }

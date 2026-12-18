@@ -8,8 +8,7 @@ HTTPS e encaminha cada subdiretório para a sua aplicação.
 | `https://pocs-vivo.br.engineering/Prumo/` | Prumo (API + web app, Postgres 17) | `127.0.0.1:8710` | `Prumo/motor/deploy/` |
 | `https://pocs-vivo.br.engineering/Recupera/` | Recupera+ (interface, API Spring, Postgres 16) | `127.0.0.1:3500` | `Recupera/` |
 
-Enquanto o DNS não sai, o mesmo vale pelo IP: `https://34.42.114.146/Prumo/` e `/Recupera/`
-(certificado autoassinado: o navegador avisa na primeira visita).
+Só o domínio responde. Pelo IP (ou outro nome) o nginx recusa: na 443 o handshake TLS, na 80 a conexão.
 
 ```
 internet ─ 443 ─▶ nginx da VM ─┬─ /Prumo/    ─▶ 127.0.0.1:8710 ─▶ motor ─▶ banco
@@ -107,26 +106,21 @@ A configuração vive aqui (`nginx/`) e é instalada na VM por script, que só r
 sudo deploy-vm/nginx/instalar.sh
 ```
 
-- `nginx/pocs-vivo.conf`: os servidores (80 → 443; 443 pelo domínio; 443 pelo IP).
+- `nginx/pocs-vivo.conf`: os servidores (80 do domínio → 443; 443 do domínio; IP e outros nomes recusados).
 - `nginx/pocs-vivo-apps.conf`: as rotas `/Prumo/` e `/Recupera/` (limite de upload, prazos,
   cabeçalhos de proxy, cookies do Recupera+ restritos a `/Recupera/`).
 - `/etc/nginx/snippets/pocs-vivo-cert-dominio.conf`: só na VM, aponta o certificado do domínio.
 
 ## Certificado
 
-Hoje: autoassinado para o IP e o domínio (`/etc/nginx/ssl/pocs-vivo.crt`, um ano).
-
-O nginx já atende o domínio (bloco `server_name pocs-vivo.br.engineering`), a porta **80** já está
-liberada (tag `allow-http-https`) e o certbot já está instalado. Falta só o DNS: um registro **A**
-`pocs-vivo.br.engineering → 34.42.114.146` na zona `br.engineering` (Route53), sem proxy na frente.
-Com ele no ar:
+Let's Encrypt para `pocs-vivo.br.engineering` desde 18/12/2026, emitido com:
 
 ```bash
 sudo deploy-vm/certificado-letsencrypt.sh [email]
 ```
 
 O script confere o DNS, emite o certificado, troca o do domínio e recarrega o nginx. A renovação
-é automática (timer do certbot, com reload do nginx). O acesso pelo IP continua autoassinado.
+é automática (timer do certbot, com reload do nginx), pelo desafio HTTP na porta 80 do domínio.
 
 ## Preparação da VM (já feita)
 
