@@ -164,7 +164,7 @@ public class TemaController {
 
     // ------------------------------------------------------------------------------------------------ 5.3 Clusterizacao
 
-    private List<Map<String, Object>> comportamentos(FiltroSql f) {
+    public List<Map<String, Object>> comportamentos(FiltroSql f) {
         var out = new ArrayList<Map<String, Object>>();
         for (var r : jdbc.queryForList("""
             select c.codigo, c.nome, c.regra, c.com_insucesso, count(x.id) n, count(x.id) filter (where x.coletado) col,
@@ -303,8 +303,8 @@ public class TemaController {
                 num("CONTATO", "Teve contato com o cliente", n(r.get("contato")), null),
                 num("ERRO", "Sem erro de despacho pendente", n(r.get("sem_erro")), null),
                 num("DIVERGENCIA", "Sem divergência com a Aura", n(r.get("sem_div")), null),
-                num("VISITAS", nv + " visitas ou mais", n(r.get("visitas")), "REGUA_N_VISITAS"),
-                num("PARCEIROS", np + " parceiros ou mais", n(r.get("parceiros")), "REGUA_N_PARCEIROS")));
+                num("VISITAS", nv + " visitas ou mais", n(r.get("visitas")), "parâmetro em Regras e parâmetros"),
+                num("PARCEIROS", np + " parceiros ou mais", n(r.get("parceiros")), "parâmetro em Regras e parâmetros")));
         var faltas = new ArrayList<Map<String, Object>>();
         for (var x : jdbc.queryForList("""
             select i, count(*) n %s cross join unnest(o.p15_itens) i where %s and o.p15_grupo = 'INCOMPLETO' group by 1 order by 2 desc"""

@@ -75,7 +75,7 @@ export function AcoesRegistradas() {
                 <tr key={c.id}>
                   <td><b>{fmtDia(c.dadosAte)}</b></td><td className="n">{fmtInt(c.ordens)}</td><td className="n">{fmtInt(c.emAberto)}</td>
                   <td className="n">{fmtInt(c.coletadas)}</td>
-                  <td>{c.acoesMedidas ? fmtInt(c.acoesMedidas) : c.pontoDePartida ? 'ponto de partida' : '0'}</td>
+                  <td>{c.completa === false ? 'incompleta, fora da medição' : c.acoesMedidas ? fmtInt(c.acoesMedidas) : c.pontoDePartida ? 'ponto de partida' : '0'}</td>
                 </tr>
               ))}
               <tr className="apagado"><td colSpan={5}>próxima carga</td></tr>

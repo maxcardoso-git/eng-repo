@@ -80,9 +80,11 @@ public class BaseController {
     public ResponseEntity<Map<String, Object>> carregar(@PathVariable String tipo, @RequestParam("arquivo") MultipartFile arquivo,
                                                         @RequestParam("sintetica") boolean sintetica,
                                                         @RequestParam(value = "dadosAte", required = false) LocalDate dadosAte,
+                                                        @RequestParam(value = "abrirComIncompleta", defaultValue = "false") boolean abrirComIncompleta,
                                                         Principal quem) throws IOException {
         Layout layout = Layout.de(tipo);
         if (tarefas.emAndamento()) throw new RecusaCarga(HttpStatus.CONFLICT, "Já existe uma carga em andamento. Aguarde terminar.");
+        if (layout == Layout.ORDEM && !abrirComIncompleta) cargasBase.exigirAnteriorCompleta();
         String nome = nomeArquivo(arquivo.getOriginalFilename());
         boolean xlsx = Planilha.ehXlsx(nome);
         if (arquivo.isEmpty()) throw new IllegalArgumentException("Arquivo vazio.");

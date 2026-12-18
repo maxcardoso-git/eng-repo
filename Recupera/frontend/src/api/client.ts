@@ -75,7 +75,9 @@ export type EstadoBase = {
 /** Uma carga da base (docs/15, secao 7): os quatro arquivos com a data de referencia "Dados ate". */
 export type CargaBase = { id: number; dadosAte: string; tipo: 'FICTICIA' | 'REAL'; usuario: string | null; enviadaEm: string
   atualizadaEm: string | null; ordens: number | null; emAberto: number | null; coletadas: number | null; arquivos: string[]
-  acoesMedidas: number }
+  acoesMedidas: number
+  /** Os quatro arquivos chegaram (docs/17, item 2.1). Incompleta: fora da medicao das acoes e do resumo da carga. */
+  completa: boolean; faltam: string[]; avisoData: string | null }
 export type PosicoesFicticia = { disponivel: boolean; posicoes: { data: string; carregada: boolean; pode: boolean }[]
   proxima: string | null; bloqueada: boolean }
 export type OpcoesTopo = {
@@ -188,7 +190,7 @@ export type RespostaAgente = {
   pergunta: string; resposta: string; modo: 'REGRA' | 'MODELO'; rotuloModo: string; intencao: string
   campos: string[]; fontes: string[]; links: { rotulo: string; para: string }[]; ordens: string[]
   aguardando: AguardandoAgente | null; aviso: string | null; todaBase: boolean
-  tabela?: { colunas: string[]; linhas: string[][]; mostrar: string; abrir: string; exportar: string; ordens?: number } | null
+  tabela?: { colunas: string[]; linhas: string[][]; mostrar: string; abrir?: string; exportar?: string; ordens?: number } | null
   filtros: Record<string, string[]>; dataCorte: string | null; cargaEm: string | null
 }
 export type AtalhosAgente = {
@@ -466,11 +468,13 @@ export const api = {
   // base (tela Dados)
   base: () => get<EstadoBase>('/api/base'),
   inicio: () => get<Inicio>('/api/inicio'),
-  carregar: (tipo: TipoArquivo, arquivo: File, sintetica: boolean, aoProgresso: (pct: number) => void, dadosAte?: string) => {
+  carregar: (tipo: TipoArquivo, arquivo: File, sintetica: boolean, aoProgresso: (pct: number) => void, dadosAte?: string,
+             abrirComIncompleta?: boolean) => {
     const f = new FormData()
     f.append('arquivo', arquivo)
     f.append('sintetica', String(sintetica))
     if (dadosAte) f.append('dadosAte', dadosAte)
+    if (abrirComIncompleta) f.append('abrirComIncompleta', 'true')
     return enviar(`/api/base/carga/${tipo}`, f, aoProgresso)
   },
   ficticia: () => get<PosicoesFicticia>('/api/base/ficticia'),

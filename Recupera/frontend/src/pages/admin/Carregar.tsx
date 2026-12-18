@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { api, ApiErro, type Carga, type EstadoBase, type PosicoesFicticia, type Tarefa } from '../../api/client'
+import { api, ApiErro, type Carga, type CargaBase, type EstadoBase, type PosicoesFicticia, type Tarefa } from '../../api/client'
 import { Cabecalho } from '../../components/Cabecalho'
 import { Carregando, Erro } from '../../components/Estados'
 import { useBase } from '../../contexto/Base'
-import { fmtBytes, fmtData, fmtDia, fmtInt } from '../../util/formato'
+import { fmtBytes, fmtData, fmtDia, fmtInt, juntar } from '../../util/formato'
 import { msg, Num, PainelTarefa, Relatorio, TrilhaAdmin, useTarefa } from './comum'
 
 const DESCRICAO: Record<string, string> = {
@@ -45,8 +45,16 @@ export function Carregar() {
     <>
       <Cabecalho trilha={<TrilhaAdmin tela="Carregar base" />} titulo="Carregar uma base"
                  texto="Cada arquivo é conferido contra o layout antes de gravar e deixa um relatório de qualidade. A base por ordem abre uma carga nova, guardada com a sua data; as anteriores ficam para a evolução e a medição das ações.">
-        {ultima && <span>Carga em uso: <b className="mono">dados até {fmtDia(ultima.dadosAte)}</b></span>}
+        {ultima && <span>Carga em uso: <b className="mono">dados até {fmtDia(ultima.dadosAte)}</b>{!ultima.completa && <>, <b>incompleta</b></>}</span>}
       </Cabecalho>
+
+      {ultima && !ultima.completa && (
+        <div className="aviso" role="status" style={{ marginTop: 24 }}>
+          A carga com dados até <b className="mono">{fmtDia(ultima.dadosAte)}</b> está <b>incompleta</b>: {ultima.faltam.length === 1 ? 'falta' : 'faltam'}{' '}
+          {juntar(ultima.faltam)}. Até receber os quatro arquivos, ela fica fora da medição das ações e do resumo da carga.
+        </div>
+      )}
+      {ultima?.avisoData && <div className="aviso" role="status" style={{ marginTop: 12 }}>{ultima.avisoData}</div>}
 
       {tarefa && <PainelTarefa tarefa={tarefa} aoFechar={tarefa.situacao !== 'EM_ANDAMENTO' ? () => setTarefa(null) : undefined} />}
       {falha && <div className="aviso" role="alert" style={{ marginTop: 24 }}>{falha}</div>}
@@ -96,6 +104,7 @@ export function Carregar() {
         <div className="envios">
           {estado.arquivos.map((a, i) => (
             <Envio key={a.tipo} n={i + 1} arquivo={a} ocupado={ocupado} baseTipo={estado.tipo} ultima={ultima?.dadosAte ?? null}
+                   incompleta={ultima && !ultima.completa ? ultima : null}
                    aoIniciar={t => { setFalha(null); setTarefa(t) }} />
           ))}
         </div>
@@ -141,9 +150,9 @@ export function Carregar() {
 
 type Recusa = { mensagem: string; faltando?: string[]; sobrando?: string[] }
 
-function Envio({ n, arquivo: a, ocupado, baseTipo, ultima, aoIniciar }:
+function Envio({ n, arquivo: a, ocupado, baseTipo, ultima, incompleta, aoIniciar }:
   { n: number; arquivo: EstadoBase['arquivos'][number]; ocupado: boolean; baseTipo: EstadoBase['tipo']; ultima: string | null
-    aoIniciar: (t: Tarefa) => void }) {
+    incompleta: CargaBase | null; aoIniciar: (t: Tarefa) => void }) {
   const [arquivo, setArquivo] = useState<File | null>(null)
   const [sintetica, setSintetica] = useState<boolean | null>(null)
   const [dadosAte, setDadosAte] = useState('')
@@ -169,9 +178,14 @@ function Envio({ n, arquivo: a, ocupado, baseTipo, ultima, aoIniciar }:
 
   const enviar = async () => {
     if (!arquivo || sintetica === null) return
+    // docs/17, item 2.2: a proxima carga so abre com a anterior completa, ou com confirmacao
+    const confirmada = ordem && incompleta != null && window.confirm(`A carga com dados até ${fmtDia(incompleta.dadosAte)} está incompleta `
+      + `(${incompleta.faltam.length === 1 ? 'falta' : 'faltam'} ${juntar(incompleta.faltam)}). Abrir a próxima carga mesmo assim? `
+      + 'A carga incompleta fica fora da medição das ações e do resumo da carga.')
+    if (ordem && incompleta != null && !confirmada) return
     setEnviado(0); setRecusa(null)
     try {
-      const t = await api.carregar(a.tipo, arquivo, sintetica, setEnviado, ordem && dadosAte ? dadosAte : undefined)
+      const t = await api.carregar(a.tipo, arquivo, sintetica, setEnviado, ordem && dadosAte ? dadosAte : undefined, confirmada)
       setArquivo(null); setSintetica(null); setDadosAte('')
       if (entrada.current) entrada.current.value = ''
       aoIniciar(t)

@@ -54,16 +54,16 @@ public class VisaoGeralController {
                     "case when coalesce(o.qtde_iptv, 0) > 0 then 'HGU_IPTV' else 'HGU' end", false, "valor"));
 
     /** Expressao do quadro, para a lista de ordens aplicar o mesmo recorte. Nulo: quadro desconhecido. */
-    static String expressao(String quadro) {
+    public static String expressao(String quadro) {
         return QUADROS.stream().filter(d -> d.codigo().equals(quadro)).map(Def::expr).findFirst().orElse(null);
     }
 
-    static String tituloQuadro(String quadro) {
+    public static String tituloQuadro(String quadro) {
         return QUADROS.stream().filter(d -> d.codigo().equals(quadro)).map(Def::titulo).findFirst().orElse(null);
     }
 
     /** Nome da linha como a tela mostra: Involuntaria, Visita surpresa, Ainda nao visitada, So HGU, Fortaleza, Mottu. */
-    static String rotuloLinha(String quadro, String valor) {
+    public static String rotuloLinha(String quadro, String valor) {
         return switch (quadro) {
             case "tipo" -> Rotulos.tipo(valor);
             case "agendamento" -> valor == null ? "Não informado" : Rotulos.AGENDAMENTO.getOrDefault(valor, valor);
@@ -210,7 +210,11 @@ public class VisaoGeralController {
      * escrito pelo modelo entra na etapa da IA, sobre estes mesmos numeros. Com uma carga so, nao aparece.
      */
     private Map<String, Object> resumoCarga(FiltroParams filtros) {
-        var cargas = jdbc.queryForList("select id, dados_ate from carga_base order by dados_ate desc, id desc limit 2", Map.of());
+        // docs/17, item 2.4: carga incompleta (sem os quatro arquivos) fica fora do resumo
+        var cargas = jdbc.queryForList("select id, dados_ate from carga_base b where b.arquivos @> '{ORDEM,EVENTOS,AURA,CERCA}'::text[] order by dados_ate desc, id desc limit 2", Map.of());
+        var incompleta = jdbc.queryForList("select dados_ate from carga_base b where not b.arquivos @> '{ORDEM,EVENTOS,AURA,CERCA}'::text[]"
+                + " and dados_ate > coalesce((select max(dados_ate) from carga_base b where b.arquivos @> '{ORDEM,EVENTOS,AURA,CERCA}'::text[]),"
+                + " date '1900-01-01') order by dados_ate desc limit 1", Map.of());
         if (cargas.size() < 2) return null;
         long ult = n(cargas.get(0).get("id")), ant = n(cargas.get(1).get("id"));
         var p = new MapSqlParameterSource("ult", ult).addValue("ant", ant);
@@ -307,7 +311,9 @@ public class VisaoGeralController {
         m.put("linhas", linhas);
         m.put("baseInteira", !filtros.comoMapa().isEmpty());
         m.put("regra", "Compara a fotografia por ordem das duas últimas cargas: ordens que entraram, coletadas entre uma e outra, "
-                + "em aberto por fase e por parceiro.");
+                + "em aberto por fase e por parceiro. Carga incompleta (sem os quatro arquivos) fica fora."
+                + (incompleta.isEmpty() ? "" : " A carga com dados até " + Texto.dia(incompleta.get(0).get("dados_ate"))
+                + " está incompleta e não entra no resumo."));
         return m;
     }
 

@@ -4,7 +4,7 @@ import { Cabecalho } from '../../components/Cabecalho'
 import { Carregando, Erro } from '../../components/Estados'
 import { useBase } from '../../contexto/Base'
 import { useDados } from '../../hooks/useDados'
-import { fmtData, fmtDia, fmtInt } from '../../util/formato'
+import { fmtData, fmtDia, fmtInt, juntar } from '../../util/formato'
 import { Num, TrilhaAdmin } from './comum'
 
 /**
@@ -40,11 +40,13 @@ export function Cargas() {
               <tbody>
                 {cargas.map((c, i) => (
                   <tr key={c.id} className={i === 0 ? 'linha-atual' : ''}>
-                    <td className="mono"><b>{fmtDia(c.dadosAte)}</b>{i === 0 && <span className="etiqueta etiqueta-g" style={{ marginLeft: 10 }}>Em uso</span>}</td>
+                    <td className="mono"><b>{fmtDia(c.dadosAte)}</b>{i === 0 && <span className="etiqueta etiqueta-g" style={{ marginLeft: 10 }}>Em uso</span>}
+                      {!c.completa && <span className="etiqueta etiqueta-prel" style={{ marginLeft: 10 }}>Incompleta</span>}
+                      {c.avisoData && <><br /><span className="nota-cel">{c.avisoData}</span></>}</td>
                     <td>{c.tipo === 'FICTICIA' ? 'Fictícia' : 'Vivo'}</td>
                     <Num v={c.ordens} /><Num v={c.emAberto} /><Num v={c.coletadas} /><Num v={c.acoesMedidas} />
                     <td className="nota-cel">{fmtData(c.atualizadaEm ?? c.enviadaEm)}{c.usuario ? `, ${c.usuario}` : ''}</td>
-                    <td className="nota-cel">{c.arquivos.length === 4 ? 'os quatro' : `${fmtInt(c.arquivos.length)} de 4`}</td>
+                    <td className="nota-cel">{c.completa ? 'os quatro' : `${fmtInt(4 - c.faltam.length)} de 4, ${c.faltam.length === 1 ? 'falta' : 'faltam'} ${juntar(c.faltam)}`}</td>
                   </tr>
                 ))}
               </tbody>

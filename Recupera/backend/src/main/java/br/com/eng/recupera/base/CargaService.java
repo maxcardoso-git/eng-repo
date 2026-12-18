@@ -91,7 +91,11 @@ public class CargaService {
             }
             if (res.linhas() == 0) throw new RecusaCarga(HttpStatus.UNPROCESSABLE_ENTITY, "O arquivo não tem linhas depois do cabeçalho.");
 
-            if (layout == Layout.ORDEM) cargasBase.confirmar(baseId, dadosAte != null ? dadosAte : base.calcularDataCorte());
+            if (layout == Layout.ORDEM) {
+                LocalDate doArquivo = base.calcularDataCorte();
+                cargasBase.confirmar(baseId, dadosAte != null ? dadosAte : doArquivo);
+                cargasBase.avisoData(baseId, dadosAte, doArquivo);
+            }
             LocalDate corte = cargasBase.dadosAte(baseId);
             cargas.definirDataCorte(cargaId, corte);
             cobertura.gravar(cargaId, layout, res.linhas(), res.preenchidos());

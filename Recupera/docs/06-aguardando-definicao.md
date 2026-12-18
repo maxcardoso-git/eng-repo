@@ -293,6 +293,11 @@ Quando um item for respondido: (1) atualizar `02-dicionario-campos.md`; (2) cria
 - **17/12/2026, situações que dependem da classificação dos parceiros.** Enquanto a Vivo não informar nenhum parceiro
   especializado, "Indo para o especializado com poucas tentativas no regular" aparece como aguardando definição e fica
   fora do efeito das regras.
+- **18/12/2026, doc 17 (item 2.5): arquivo que não vem na semana.** A definir com a Vivo o que acontece quando um dos
+  quatro arquivos (base por ordem, eventos, Aura, cerca) não chega numa semana. *Provisório:* a carga fica marcada como
+  incompleta em Carregar base, em Cargas da base e no topo, com o que falta; não entra na medição das ações nem no resumo
+  da carga; a próxima carga só abre com a anterior completa ou com a confirmação de quem envia. A carga incompleta fica
+  guardada e pode ser completada depois com o arquivo que faltou.
 
 ## Atualização do kit v2.0 (10/12/2026)
 

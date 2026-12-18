@@ -6,9 +6,13 @@ import br.com.eng.recupera.filtro.FiltroParams;
 import br.com.eng.recupera.filtro.FiltroSql;
 import br.com.eng.recupera.indicador.IndicadorResposta;
 import br.com.eng.recupera.indicador.f1.F1Ind01OrdensSemContato;
+import br.com.eng.recupera.lote.AcaoRegistradaService;
 import br.com.eng.recupera.lote.EnvioService;
 import br.com.eng.recupera.painel.OrdemController;
 import br.com.eng.recupera.painel.PainelController;
+import br.com.eng.recupera.painel.Rotulos;
+import br.com.eng.recupera.painel.TemaController;
+import br.com.eng.recupera.painel.VisaoGeralController;
 import br.com.eng.recupera.ponto.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -67,13 +71,16 @@ public class AgenteService {
     private final F1Ind01OrdensSemContato ind01;
     private final ModeloDeTexto modelo;
     private final int limiteSegundos;
+    private final TemaController temas;
+    private final AcaoRegistradaService acoes;
 
     public AgenteService(NamedParameterJdbcTemplate jdbc, BaseService base, PontoService pontos, PontoRepository repo,
                          PainelController painel, OrdemController ordem, RupturasController rupturas, EnvioService lotes,
-                         F1Ind01OrdensSemContato ind01, ProvedorModelo provedor,
+                         F1Ind01OrdensSemContato ind01, ProvedorModelo provedor, TemaController temas, AcaoRegistradaService acoes,
                          @Value("${recupera.agente.limite-segundos:90}") int limiteSegundos) {
         this.jdbc = jdbc; this.base = base; this.pontos = pontos; this.repo = repo; this.painel = painel; this.ordem = ordem;
         this.rupturas = rupturas; this.lotes = lotes; this.ind01 = ind01; this.limiteSegundos = limiteSegundos;
+        this.temas = temas; this.acoes = acoes;
         this.modelo = provedor.ativo();
     }
 
@@ -194,10 +201,19 @@ public class AgenteService {
 
     private static final Pattern TODA_BASE = Pattern.compile("\\b(em toda a base|na base toda|na base inteira|em toda base|sem filtro)");
 
-    /** Verbos de acao: o agente nao executa nenhum deles. */
-    private static final Pattern RECUSA = Pattern.compile("\\b(dispare|disparar|dispara|envie|enviar|mande|mandar|altere|alterar|mude|"
-            + "mudar|apague|apagar|exclua|excluir|cancele|cancelar|baixe|baixar|dar baixa|de baixa|da baixa|decida|decidir|aprove|"
-            + "aprovar|mensagem final|mensagem para o cliente|mensagem ao cliente)\\b");
+    /**
+     * Pedido de acao (docs/17, item 1.4): imperativo ("envie", "baixe") ou pedido com verbo ("pode enviar", "quero que dê
+     * baixa"). A palavra solta no nome de uma fase ou de um fluxo ("fluxo de baixa", "ações enviadas") nao conta.
+     */
+    private static final Pattern RECUSA = Pattern.compile("\\b(dispare|disparem|envie|enviem|mande|mandem|altere|alterem|apague|apaguem|"
+            + "exclua|excluam|cancele|cancelem|baixe|baixem|aprove|aprovem|decida|decidam|faca a baixa|facam a baixa)\\b"
+            + "|\\b(pode|podem|poderia|consegue|conseguiria|quero que|queria que|preciso que|favor|vamos|voce pode|agente pode)\\s+"
+            + "(\\w+\\s+)?(disparar|dispare|enviar|envie|mandar|mande|alterar|altere|mudar|mude|apagar|excluir|cancelar|baixar|baixe|"
+            + "dar baixa|dar a baixa|de baixa|de a baixa|fazer a baixa|faca a baixa|decidir|aprovar)\\b"
+            + "|\\b(mensagem final|escreva a mensagem|escreve a mensagem|mensagem para o cliente|mensagem ao cliente)\\b");
+
+    /** "Dê baixa" com acento: sem acento, "de baixa" e o nome do fluxo. Lida no texto original. */
+    private static final Pattern RECUSA_ACENTO = Pattern.compile("(?iU)(^|[^\\p{L}])(dê|dêem|deem) (a )?baixa");
 
     /** Perguntas que dependem de campo ainda nao recebido (docs/06): bloco "Aguardando definicao", sem numero inventado. */
     record Pendente(int frente, Pattern padrao, List<Integer> perguntas, String titulo, String texto) {}
@@ -210,7 +226,7 @@ public class AgenteService {
             new Pendente(2, Pattern.compile("\\b(custo|custa|valor do equipamento|valor recuperado|quanto vale|reincid\\w*|devolveu antes|"
                     + "mesmo cliente)\\b"), List.of(5, 7, 8),
                     "Perguntas por custo, valor e cliente",
-                    "\"Quanto vale recuperar este perfil?\" depende do custo por visita, do valor do equipamento e do identificador de cliente."),
+                    "\"Quanto vale recuperar este comportamento?\" depende do custo por visita, do valor do equipamento e do identificador de cliente."),
             new Pendente(3, Pattern.compile("\\b(baixad\\w*|baixa no sap|baixa contabil|teto de 10)\\b"), List.of(10),
                     "Perguntas sobre a baixa no SAP",
                     "\"Quantas ordens já foram baixadas?\" depende da fase da ordem e do status, data e motivo da baixa no SAP, por serial."));
@@ -222,7 +238,7 @@ public class AgenteService {
     private static final Pattern HISTORICO = Pattern.compile("\\b(falta|faltam|historico|encerramento|encerrar|checklist|esgot\\w*)\\b");
     private static final Pattern PERFIL = Pattern.compile("\\b(potencial|abordagem|abordagens|funcion\\w*|melhor)\\b");
     private static final Pattern PARCEIROS = Pattern.compile("\\b(padrao|destaque|destaques|cerca|raio|fora|pior|piores)\\b");
-    private static final Pattern RUPTURAS = Pattern.compile("\\b(ruptura|rupturas|rompe|surpresa|surpresas|agendada e|agendadas e)\\b");
+    private static final Pattern RUPTURAS = Pattern.compile("\\b(ruptura|rupturas|rompe|contato antes)\\b");
 
     record Tema(Pattern padrao, int ponto) {}
 
@@ -282,15 +298,24 @@ public class AgenteService {
         var k = consulta(q, todaBase);
 
         String telaPedida = TELA.get();
-        Resposta r0 = k.c().corte() == null ? semBase(k) : rotear(frente, original, p, k);
-        if ("SEM_CONSULTA".equals(r0.intencao) && modelo != null) {
-            try {
-                String escolha = CompletableFuture.supplyAsync(() -> modelo.responder(SISTEMA_ESCOLHA, pedidoEscolha(original, k, telaPedida)))
-                        .get(limiteSegundos, TimeUnit.SECONDS);
-                var livre = consultaLivre(escolha, k);
-                if (livre != null) r0 = livre;
-            } catch (Exception e) {
-                log.warn("Agente: o {} não escolheu a consulta ({}).", modelo.descricao(), motivo(e));
+        Resposta r0 = k.c().corte() == null ? semBase(k) : rotearFixo(original, p, k);
+        if (r0 == null) {
+            // docs/17, item 1: com modelo, ele escolhe a consulta no catalogo; as palavras-chave ficam de reserva
+            Resposta doModelo = null;
+            if (modelo != null) {
+                try {
+                    String sistema = sistemaEscolha();
+                    String escolha = CompletableFuture.supplyAsync(() -> modelo.responder(sistema, pedidoEscolha(original, k, telaPedida)))
+                            .get(limiteSegundos, TimeUnit.SECONDS);
+                    doModelo = consultaLivre(escolha, k);
+                } catch (Exception e) {
+                    log.warn("Agente: o {} não escolheu a consulta ({}).", modelo.descricao(), motivo(e));
+                }
+            }
+            if (doModelo != null && !"SEM_CONSULTA_MODELO".equals(doModelo.intencao)) r0 = doModelo;
+            else {
+                r0 = rotearPalavras(frente, p, k);
+                if ("SEM_CONSULTA".equals(r0.intencao) && doModelo != null) r0 = doModelo;
             }
         }
         final Resposta r = r0;
@@ -333,7 +358,13 @@ public class AgenteService {
     }
 
     Resposta rotear(int frente, String original, String p, Consulta k) {
-        if (RECUSA.matcher(p).find()) return recusa(k);
+        var r = rotearFixo(original, p, k);
+        return r != null ? r : rotearPalavras(frente, p, k);
+    }
+
+    /** O que vem antes de qualquer escolha: pedido de acao, campo pendente e ordem citada. Nulo: segue para o catalogo. */
+    private Resposta rotearFixo(String original, String p, Consulta k) {
+        if (RECUSA.matcher(p).find() || RECUSA_ACENTO.matcher(original).find()) return recusa(k);
         for (var pend : PENDENTES) if (pend.padrao().matcher(p).find()) return aguardando(pend);
 
         var citadas = ordensCitadas(original);
@@ -343,15 +374,38 @@ public class AgenteService {
             return porQue(e.getKey(), e.getValue(), numeroSituacao(p), k);
         }
         if (!citadas.candidatas().isEmpty() && p.contains("ordem")) return ordemFora(citadas.candidatas().get(0));
+        return null;
+    }
 
+    /** Reserva sem modelo (ou quando ele falha): palavras-chave levam as mesmas consultas do catalogo. */
+    private Resposta rotearPalavras(int frente, String p, Consulta k) {
         if (p.contains("loja") && p.contains("devolv")) return ponto5(p, k);
+        if (p.matches(".*\\b(acoes|acao|piloto|controle|enviadas|enviada)\\b.*")) return executar(Map.<String, Object>of("consulta", "acoes"), k);
         if ((p.contains("perfil") || p.contains("comportamento")) && PERFIL.matcher(p).find()) return comportamento(k);
+        if (p.contains("comportamento")) return executar(Map.<String, Object>of("consulta", "comportamentos", "detalhe",
+                p.matches(".*\\b(passo|depois|seguinte|mais ordens|mais em aberto)\\b.*") ? "mais_abertas" : "todos"), k);
         if (p.contains("parceir") && PARCEIROS.matcher(p).find()) return parceiros(p, k);
         Integer n = numeroSituacao(p);
         if (n != null) return resumoPonto(n, k);
         if (RUPTURAS.matcher(p).find()) return rupturas(k);
         for (var t : TEMAS) if (t.padrao().matcher(p).find()) return resumoPonto(t.ponto(), k);
         if (p.contains("sem contato")) return semContato(p, k);
+        String dim = p.matches(".*\\b(involuntari\\w*|voluntari\\w*|tipo de desconexao)\\b.*") ? "tipo"
+                : p.matches(".*\\b(surpresa|surpresas|agendad\\w*|agendamento)\\b.*") ? "agendamento"
+                : p.matches(".*\\b(fase|fases|fluxo de baixa)\\b.*") ? "fase"
+                : p.matches(".*\\b(regiao|regioes|cluster|clusters)\\b.*") ? "regiao"
+                : p.matches(".*\\bparceir\\w*.*") ? "parceiro"
+                : p.matches(".*\\b(ano|anos)\\b.*") ? "ano"
+                : p.matches(".*\\b(equipamento|equipamentos|iptv|hgu)\\b.*") ? "equipamento"
+                : p.matches(".*\\b(ultimo resultado|resultado da visita)\\b.*") ? "resultado" : null;
+        if (dim != null) {
+            Matcher m = Pattern.compile("\\b(\\d{1,2}|dois|duas|tres|quatro|cinco)\\b").matcher(p);
+            int lim = 10;
+            if (m.find()) lim = switch (m.group(1)) {
+                case "dois", "duas" -> 2; case "tres" -> 3; case "quatro" -> 4; case "cinco" -> 5; default -> Integer.parseInt(m.group(1));
+            };
+            return executar(Map.<String, Object>of("consulta", "agrupar", "dimensao", dim, "ordenar", "abertas", "limite", lim), k);
+        }
         if (p.contains("quantas ordens") || p.contains("quantas sao") || p.contains("tamanho do recorte")) return total(k);
         return naoEntendi(frente);
     }
@@ -582,8 +636,8 @@ public class AgenteService {
         var s = painel.parceiros(k2.q());
         r.campos.addAll((List<String>) s.get("campos"));
         r.fontes.add((String) s.get("fonte"));
-        r.links.add(link("Ver parceiros", "/f2/parceiros", k, "periodo", per));
-        r.links.add(link("Ver lista do ponto 09", "/ponto/9/lista", k, "periodo", per));
+        r.links.add(link("Ver parceiros", "/f2", k, "aba", "parceiros", "periodo", per));
+        r.links.add(link("Ver as ordens", "/ordens", k, "situacao", slug(9), "periodo", per));
         var periodo = (Ponto09.Periodo) s.get("periodo");
         if (periodo == null) { r.frase("Sem base carregada para o scorecard."); return r; }
         String quando = "mes".equals(per) ? "em " + periodo.rotulo() : periodo.rotulo();
@@ -691,7 +745,7 @@ public class AgenteService {
         }
         r.campos.addAll(ir.campos());
         r.fontes.add(ir.fonte());
-        r.links.add(link("Ver painel da frente 1", "/f1", k));
+        r.links.add(link("Abrir a Auditoria", "/f1", k));
         return r;
     }
 
@@ -831,51 +885,84 @@ public class AgenteService {
 
     // ------------------------------------------------------------------------------------------------ consulta livre
 
-    private static final String SISTEMA_ESCOLHA = """
-        Você escolhe a consulta que responde à pergunta, para a ferramenta Recupera+ (logística reversa da Vivo).
-        Responda só com um objeto JSON, sem texto em volta. Opções:
-        {"consulta":"agrupar","dimensao":D,"ordenar":O,"limite":N}
-          D: regiao, parceiro, tipo (tipo de desconexão), agendamento, resultado (último resultado da visita), ano (da desconexão),
-             equipamento, comportamento, fase, uf
-          O: abertas (mais ordens em aberto), ordens (mais ordens), coleta_maior, coleta_menor. N: de 1 a 20.
-          A tabela traz, por grupo: ordens em aberto, ordens, e percentual coletado.
-        {"consulta":"total"}: quantas ordens, coletadas e em aberto no recorte.
-        {"consulta":"situacoes"}: as situações (gatilhos) com a quantidade de ordens de cada uma.
-        {"consulta":"nenhuma","motivo":"o que não dá para calcular com essas consultas e por quê, em uma frase"}
-        Nunca invente consulta fora dessas.""";
+    /** Catalogo de consultas para o modelo escolher (docs/17, item 1). Os nomes das situacoes e dos comportamentos vem da base. */
+    private String sistemaEscolha() {
+        var sb = new StringBuilder("""
+            Você escolhe a consulta que responde à pergunta, na ferramenta Recupera+ (logística reversa da Vivo).
+            As consultas são as mesmas das telas: o número que sair delas é o número que a tela mostra.
+            Responda só com um objeto JSON, sem texto em volta. Opções:
+            {"consulta":"agrupar","dimensao":D,"ordenar":O,"limite":N}
+              Tabela por grupo com ordens na base, coletadas, percentual coletado e em aberto (os quadros da Visão geral).
+              D: regiao (região, o cluster), parceiro (parceiro atual da ordem), tipo (tipo de desconexão: involuntária ou voluntária),
+                 agendamento (visita agendada ou surpresa), fase (fase do fluxo de baixa, pela idade da ordem em meses),
+                 resultado (último resultado da visita, só ordens em aberto), ano (ano da desconexão), equipamento (só HGU ou HGU e IPTV),
+                 comportamento (comportamento do cliente), uf.
+              O: abertas (mais ordens em aberto), ordens (mais ordens na base), coleta_maior, coleta_menor.
+              N: de 1 a 20; sem número na pergunta, 10. Fase, ano, equipamento, tipo e agendamento trazem sempre todos os grupos.
+            {"consulta":"comportamentos","detalhe":X}
+              Comportamentos do cliente (tela de Clusterização): ordens, coletadas e em aberto por comportamento.
+              X: "todos" (a lista); "mais_abertas" (o comportamento com mais ordens em aberto e o que foi feito depois dele: os quatro
+              passos seguintes, com coleta e visitas e contatos por coleta, e o potencial da segunda visita em diante); "potencial" (o
+              comportamento de maior potencial entre as ordens em aberto); ou o código de um comportamento da lista abaixo.
+            {"consulta":"acoes"}: as ações enviadas (Ações registradas): piloto e controle, coletadas em cada grupo a cada carga e a diferença.
+            {"consulta":"situacao","id":N}: uma situação (gatilho) da lista abaixo: quantas ordens, regra e recomendação.
+            {"consulta":"situacoes"}: todas as situações, com a quantidade de ordens de cada uma.
+            {"consulta":"contato_antes"}: onde a jornada se rompe: agendada ou surpresa, com ou sem contato antes da 1ª visita, e a coleta de cada grupo.
+            {"consulta":"parceiros_fora","periodo":P}: parceiros fora do padrão no scorecard. P: mes, 3m ou 12m.
+            {"consulta":"sem_contato","por":C}: ordens sem contato com o cliente. C: parceiro, uf, regional ou cluster.
+            {"consulta":"total"}: quantas ordens, coletadas e em aberto no recorte.
+            {"consulta":"nenhuma","motivo":"o que não dá para calcular com essas consultas e por quê, em uma frase"}
+            Pergunta de distribuição (quantas por região, parceiro, tipo, agendamento, fase, ano, equipamento): agrupar.
+            "Fluxo de baixa" é o nome das fases, não um pedido de baixa. Nunca invente consulta fora dessas.
+            """);
+        sb.append("Situações:");
+        for (int i = 1; i <= 15; i++) {
+            String nome = nomeSit(i);
+            if (!nome.isEmpty()) sb.append(' ').append(i).append(": ").append(nome).append(';');
+        }
+        sb.append("\nComportamentos:");
+        jdbc.query("select codigo, nome from comportamento order by posicao", Map.of(),
+                rs -> { sb.append(' ').append(rs.getString(1)).append(": ").append(rs.getString(2)).append(';'); });
+        return sb.toString();
+    }
 
     private String pedidoEscolha(String pergunta, Consulta k, String tela) {
         return "Pergunta: " + pergunta + "\n" + (tela == null || tela.isBlank() ? "" : "Tela aberta: " + tela.strip() + "\n")
                 + "Filtros aplicados: " + (k.filtrada() ? k.c().filtros().comoMapa().toString() : "nenhum");
     }
 
-    private static final Map<String, String[]> DIMENSOES = new LinkedHashMap<>();
+    /** Dimensao de agrupamento: expressao sobre "o", nome da coluna, quadro da lista de ordens e campo de origem. */
+    private record Dim(String expr, String rotulo, String quadro, String campo) {}
+
+    private static final Map<String, Dim> DIMENSOES = new LinkedHashMap<>();
     static {
-        DIMENSOES.put("regiao", new String[]{"o.cluster", "Região", "regiao"});
-        DIMENSOES.put("parceiro", new String[]{"o.parceiro", "Parceiro", "parceiro"});
-        DIMENSOES.put("tipo", new String[]{"o.situacao_cliente", "Tipo de desconexão", "tipo"});
-        DIMENSOES.put("agendamento", new String[]{"o.situacao_agendamento", "Agendamento", "agendamento"});
-        DIMENSOES.put("resultado", new String[]{"coalesce(o.status_ultima_visita, 'NAO VISITADO')", "Último resultado da visita", "resultado"});
-        DIMENSOES.put("ano", new String[]{"extract(year from o.data_desconexao)::int::text", "Ano da desconexão", "ano"});
-        DIMENSOES.put("equipamento", new String[]{"case when coalesce(o.qtde_iptv, 0) > 0 then 'HGU_IPTV' else 'HGU' end", "Equipamento", "equipamento"});
-        DIMENSOES.put("comportamento", new String[]{"o.comportamento", "Comportamento", "comportamento"});
-        DIMENSOES.put("fase", new String[]{"o.faixa_idade", "Fase", null});
-        DIMENSOES.put("uf", new String[]{"o.uf", "UF", null});
+        DIMENSOES.put("regiao", new Dim(VisaoGeralController.expressao("regiao"), "Região", "regiao", "CLUSTER"));
+        DIMENSOES.put("parceiro", new Dim(VisaoGeralController.expressao("parceiro"), "Parceiro", "parceiro", "PARCEIRO_FINAL"));
+        DIMENSOES.put("tipo", new Dim(VisaoGeralController.expressao("tipo"), "Tipo de desconexão", "tipo", "SITUACAO_CLIENTE"));
+        DIMENSOES.put("agendamento", new Dim(VisaoGeralController.expressao("agendamento"), "Agendada ou surpresa", "agendamento",
+                "SITUACAO_AGENDAMENTO"));
+        DIMENSOES.put("resultado", new Dim(VisaoGeralController.expressao("resultado"), "Último resultado da visita", "resultado",
+                "STATUS_ULTIMA_VISITA"));
+        DIMENSOES.put("ano", new Dim(VisaoGeralController.expressao("ano"), "Ano da desconexão", "ano", "DATA_DESCONEXAO"));
+        DIMENSOES.put("equipamento", new Dim(VisaoGeralController.expressao("equipamento"), "Equipamento", "equipamento", "QTDE_IPTV"));
+        DIMENSOES.put("fase", new Dim("o.faixa_idade", "Fase do fluxo de baixa", null, "DATA_DESCONEXAO (meses até a data de referência)"));
+        DIMENSOES.put("comportamento", new Dim("o.comportamento", "Comportamento", "comportamento",
+                "comportamento (VIS1 e primeira resposta da Aura)"));
+        DIMENSOES.put("uf", new Dim("o.uf", "UF", null, "UF"));
     }
 
+    /** O nome do grupo como a tela mostra. */
     private String rotuloGrupo(String dim, String v) {
-        if (v == null) return "não informado";
         return switch (dim) {
-            case "tipo" -> br.com.eng.recupera.painel.Rotulos.tipo(v);
-            case "fase" -> br.com.eng.recupera.painel.Rotulos.fase(v);
-            case "comportamento" -> jdbc.queryForList("select nome from comportamento where codigo = :c", Map.of("c", v), String.class)
-                    .stream().findFirst().orElse(v);
-            case "ano", "uf" -> v;
-            default -> br.com.eng.recupera.painel.Rotulos.nome(v);
+            case "fase" -> v == null ? "Sem fase" : Rotulos.fase(v) + " (" + Rotulos.FASE_MESES.getOrDefault(v, v) + ")";
+            case "comportamento" -> v == null ? "Não informado" : jdbc.queryForList("select nome from comportamento where codigo = :c",
+                    Map.of("c", v), String.class).stream().findFirst().orElse(v);
+            case "uf" -> v == null ? "Não informado" : v;
+            default -> VisaoGeralController.rotuloLinha(dim, v);
         };
     }
 
-    /** Executa a consulta escolhida pelo modelo. Nulo: resposta que nao deu para ler. */
+    /** Le a escolha do modelo e executa. Nulo: resposta que nao deu para ler. */
     @SuppressWarnings("unchecked")
     Resposta consultaLivre(String escolha, Consulta k) {
         if (escolha == null) return null;
@@ -884,9 +971,31 @@ public class AgenteService {
         Map<String, Object> j;
         try { j = new com.fasterxml.jackson.databind.ObjectMapper().readValue(escolha.substring(a, b + 1), Map.class); }
         catch (Exception e) { return null; }
+        return executar(j, k);
+    }
+
+    /** Executa uma consulta do catalogo. Nulo: consulta desconhecida. */
+    private Resposta executar(Map<String, Object> j, Consulta k) {
         String c = String.valueOf(j.get("consulta"));
         switch (c) {
             case "total" -> { return total(k); }
+            case "agrupar" -> { return agrupar(j, k); }
+            case "comportamentos" -> { return comportamentos(String.valueOf(j.getOrDefault("detalhe", "todos")), k); }
+            case "acoes" -> { return acoesRegistradas(k); }
+            case "contato_antes" -> { return rupturas(k); }
+            case "situacao" -> {
+                Integer n = j.get("id") instanceof Number x ? x.intValue() : null;
+                return n == null || n < 1 || n > 15 ? null : resumoPonto(n, k);
+            }
+            case "parceiros_fora" -> {
+                String per = String.valueOf(j.get("periodo"));
+                return parceiros("mes".equals(per) ? "no mes" : "12m".equals(per) ? "em 12 meses" : "em 3 meses", k);
+            }
+            case "sem_contato" -> {
+                String por = String.valueOf(j.get("por"));
+                return semContato(switch (por) { case "parceiro" -> "por parceiro"; case "uf" -> "por uf"; case "regional" -> "por regional";
+                    default -> "por cluster"; }, k);
+            }
             case "nenhuma" -> {
                 var r = new Resposta("SEM_CONSULTA_MODELO");
                 r.modeloPode = false;
@@ -897,7 +1006,6 @@ public class AgenteService {
             case "situacoes" -> {
                 var r = new Resposta("SITUACOES");
                 var linhas = new ArrayList<List<String>>();
-                long soma = 0;
                 for (var x : pontos.situacoes(k.c())) {
                     if (x.get("ordens") == null) continue;
                     linhas.add(List.of(String.valueOf(x.get("nome")), inteiro(x.get("ordens")), String.valueOf(x.get("destino"))));
@@ -908,58 +1016,219 @@ public class AgenteService {
                 r.campos.add("as regras de cada situação, em Regras e parâmetros");
                 return r;
             }
-            case "agrupar" -> {
-                String dim = String.valueOf(j.get("dimensao"));
-                var d = DIMENSOES.get(dim);
-                if (d == null) return null;
-                String ord = switch (String.valueOf(j.get("ordenar"))) {
-                    case "ordens" -> "ordens desc";
-                    case "coleta_maior" -> "100.0 * coletadas / ordens desc, ordens desc";
-                    case "coleta_menor" -> "100.0 * coletadas / ordens, ordens desc";
-                    default -> "abertas desc";
-                };
-                int lim = j.get("limite") instanceof Number nn ? Math.max(1, Math.min(20, nn.intValue())) : 10;
-                var f = FiltroSql.completo(k.c().filtros(), "o");
-                var rows = jdbc.queryForList("""
-                    select * from (select %s grupo, count(*) ordens, count(*) filter (where o.coletado) coletadas,
-                                          count(*) filter (where not o.coletado) abertas
-                                   from ordem o left join parceiro pf on pf.id = o.parceiro_final_id where %s group by 1) x
-                    order by %s limit %d""".formatted(d[0], f.where(), ord, lim), f.params());
-                var tot = jdbc.queryForMap("select count(*) n, count(*) filter (where not o.coletado) ab from ordem o left join parceiro pf"
-                        + " on pf.id = o.parceiro_final_id where " + f.where(), f.params());
-                var r = new Resposta("CONSULTA_" + dim.toUpperCase(Locale.ROOT));
-                r.frase(abre(k) + inteiro(tot.get("n")) + " ordens, " + inteiro(tot.get("ab")) + " em aberto. Por " + d[1].toLowerCase(Locale.ROOT) + ":");
-                var linhas = new ArrayList<List<String>>();
-                for (var x : rows) {
-                    String g = rotuloGrupo(dim, x.get("grupo") == null ? null : String.valueOf(x.get("grupo")));
-                    long n = ((Number) x.get("ordens")).longValue(), col = ((Number) x.get("coletadas")).longValue();
-                    String taxa = pct(n == 0 ? null : Math.round(col * 1000.0 / n) / 10.0);
-                    linhas.add(List.of(g, inteiro(x.get("abertas")), inteiro(n), taxa));
-                    r.paragrafo().frase(g + ": " + inteiro(x.get("abertas")) + " em aberto, " + inteiro(n) + " ordens, " + taxa + " coletadas.");
-                }
-                String unica = rows.size() == 1 && d[2] != null && rows.get(0).get("grupo") != null ? String.valueOf(rows.get(0).get("grupo")) : null;
-                r.tabela = tabela(List.of(d[1], "Em aberto", "Ordens", "Coletadas"), linhas, unica == null ? null : new String[]{d[2], unica}, k, "/");
-                r.tabela.put("ordens", tot.get("n"));
-                r.fontes.add("ordem");
-                r.campos.addAll(List.of("COLETADO", switch (dim) {
-                    case "regiao" -> "CLUSTER"; case "parceiro" -> "PARCEIRO_FINAL"; case "tipo" -> "SITUACAO_CLIENTE";
-                    case "agendamento" -> "SITUACAO_AGENDAMENTO"; case "resultado" -> "STATUS_ULTIMA_VISITA"; case "ano", "fase" -> "DATA_DESCONEXAO";
-                    case "equipamento" -> "QTDE_IPTV"; case "uf" -> "UF"; default -> "comportamento (VIS1 e primeira resposta da Aura)";
-                }));
-                return r;
-            }
             default -> { return null; }
         }
     }
 
+    /** Os quadros da Visao geral (docs/17, item 1.1): ordens na base, coletadas, percentual e em aberto, por grupo. */
+    private Resposta agrupar(Map<String, Object> j, Consulta k) {
+        String dim = String.valueOf(j.get("dimensao"));
+        var d = DIMENSOES.get(dim);
+        if (d == null) return null;
+        boolean todos = Set.of("fase", "ano", "equipamento", "tipo", "agendamento").contains(dim);
+        boolean soAbertas = "resultado".equals(dim);
+        String criterio = String.valueOf(j.get("ordenar"));
+        String ord = switch (dim) {
+            case "fase" -> "case grupo when '0-6' then 1 when '7-12' then 2 when '13-24' then 3 when '25+' then 4 else 5 end";
+            case "ano" -> "grupo desc";
+            case "equipamento" -> "grupo";
+            default -> switch (criterio) {
+                case "ordens" -> "ordens desc, grupo";
+                case "coleta_maior" -> "100.0 * coletadas / nullif(ordens, 0) desc nulls last, ordens desc";
+                case "coleta_menor" -> "100.0 * coletadas / nullif(ordens, 0) nulls last, ordens desc";
+                default -> "abertas desc, grupo";
+            };
+        };
+        int lim = todos ? 50 : j.get("limite") instanceof Number nn ? Math.max(1, Math.min(20, nn.intValue())) : 10;
+        var f = FiltroSql.completo(k.c().filtros(), "o");
+        String onde = f.where() + (soAbertas ? " and not o.coletado" : "");
+        var rows = jdbc.queryForList("""
+            select * from (select %s grupo, count(*) ordens, count(*) filter (where o.coletado) coletadas,
+                                  count(*) filter (where not o.coletado) abertas
+                           from ordem o left join parceiro pf on pf.id = o.parceiro_final_id where %s group by 1) x
+            order by %s limit %d""".formatted(d.expr(), onde, ord, lim), f.params());
+        var tot = jdbc.queryForMap("select count(*) n, count(*) filter (where o.coletado) col, count(*) filter (where not o.coletado) ab,"
+                + " count(distinct " + d.expr() + ") grupos from ordem o left join parceiro pf on pf.id = o.parceiro_final_id where " + onde,
+                f.params());
+        long grupos = n(tot, "grupos");
+        var r = new Resposta("CONSULTA_" + dim.toUpperCase(Locale.ROOT));
+        String porQue = d.rotulo().toLowerCase(Locale.ROOT);
+        if (soAbertas) r.frase(abre(k) + inteiro(tot.get("ab")) + " ordens em aberto, por " + porQue + ":");
+        else {
+            r.frase(abre(k) + inteiro(tot.get("n")) + " ordens na base, " + inteiro(tot.get("col")) + " coletadas ("
+                    + pct(Quadro.pct(n(tot, "col"), n(tot, "n"))) + ") e " + inteiro(tot.get("ab")) + " em aberto.");
+            String quais = rows.size() < grupos ? ", os " + rows.size() + " com " + switch (criterio) {
+                case "ordens" -> "mais ordens na base";
+                case "coleta_maior" -> "maior percentual coletado";
+                case "coleta_menor" -> "menor percentual coletado";
+                default -> "mais ordens em aberto";
+            } + " (de " + grupos + ")" : "";
+            r.frase("Por " + porQue + quais + ":");
+        }
+        var linhas = new ArrayList<List<String>>();
+        for (var x : rows) {
+            String g = rotuloGrupo(dim, x.get("grupo") == null ? null : String.valueOf(x.get("grupo")));
+            long o = ((Number) x.get("ordens")).longValue(), col = ((Number) x.get("coletadas")).longValue();
+            if (soAbertas) {
+                linhas.add(List.of(g, inteiro(x.get("abertas"))));
+                r.paragrafo().frase(g + ": " + inteiro(x.get("abertas")) + " em aberto.");
+                continue;
+            }
+            String taxa = pct(Quadro.pct(col, o));
+            linhas.add(List.of(g, inteiro(o), inteiro(col), taxa, inteiro(x.get("abertas"))));
+            r.paragrafo().frase(g + ": " + inteiro(o) + " ordens na base, " + inteiro(col) + " coletadas (" + taxa + "), "
+                    + inteiro(x.get("abertas")) + " em aberto.");
+        }
+        String[] extras = null;
+        if (rows.size() == 1 && rows.get(0).get("grupo") != null) {
+            String v = String.valueOf(rows.get(0).get("grupo"));
+            if (d.quadro() != null) extras = new String[]{"quadro", d.quadro(), "linha", v};
+            else if ("fase".equals(dim)) extras = new String[]{"faixaIdade", v};
+        }
+        r.tabela = tabela(soAbertas ? List.of(d.rotulo(), "Em aberto") : List.of(d.rotulo(), "Ordens na base", "Coletadas", "% coletadas", "Em aberto"),
+                linhas, extras, k, "comportamento".equals(dim) ? "/f2" : "fase".equals(dim) ? "/f3" : "/");
+        r.tabela.put("ordens", tot.get("n"));
+        r.fontes.add("ordem (os quadros da Visão geral)");
+        r.campos.addAll(List.of("COLETADO", d.campo()));
+        return r;
+    }
+
+    private static final List<String> VISITA = List.of("", "", "segunda visita", "terceira visita", "quarta visita em diante");
+
+    /** Comportamentos (docs/17, item 1.2): a lista, ou o que foi feito depois em um deles, com o potencial. */
+    @SuppressWarnings("unchecked")
+    private Resposta comportamentos(String detalhe, Consulta k) {
+        if ("potencial".equals(detalhe)) return comportamento(k);
+        var f = FiltroSql.completo(k.c().filtros(), "o");
+        var lista = new ArrayList<>(temas.comportamentos(f));
+        var r = new Resposta("COMPORTAMENTOS");
+        r.fontes.add("ordem, comportamento (tela de Clusterização)");
+        r.campos.addAll(List.of("comportamento (VIS1 e primeira resposta da Aura)", "COLETADO"));
+        r.links.add(link("Abrir a Clusterização", "/f2", k));
+        if (lista.isEmpty()) { r.frase("Nenhuma ordem com comportamento" + recorte(k) + "."); return r; }
+        lista.sort(Comparator.comparingLong((Map<String, Object> x) -> n(x, "abertas")).reversed());
+        Map<String, Object> alvo = null;
+        if ("mais_abertas".equals(detalhe)) alvo = lista.get(0);
+        else if (!"todos".equals(detalhe) && detalhe != null) {
+            String dn = normalizar(detalhe);
+            alvo = lista.stream().filter(x -> String.valueOf(x.get("codigo")).equalsIgnoreCase(detalhe)
+                    || normalizar(String.valueOf(x.get("nome"))).equals(dn)).findFirst().orElse(null);
+        }
+        if (alvo == null) {
+            long tot = lista.stream().mapToLong(x -> n(x, "ordens")).sum(), ab = lista.stream().mapToLong(x -> n(x, "abertas")).sum();
+            r.frase(abre(k) + inteiro(tot) + " ordens, " + inteiro(ab) + " em aberto, por comportamento do cliente:");
+            var linhas = new ArrayList<List<String>>();
+            for (var x : lista) {
+                linhas.add(List.of(String.valueOf(x.get("nome")), inteiro(x.get("ordens")), pct(x.get("coletadas")), inteiro(x.get("abertas"))));
+                r.paragrafo().frase("\"" + x.get("nome") + "\": " + inteiro(x.get("ordens")) + " ordens, " + pct(x.get("coletadas"))
+                        + " coletadas, " + inteiro(x.get("abertas")) + " em aberto.");
+            }
+            r.tabela = tabela(List.of("Comportamento", "Ordens na base", "% coletadas", "Em aberto"), linhas, null, k, "/f2");
+            r.tabela.put("ordens", tot);
+            return r;
+        }
+        String codigo = String.valueOf(alvo.get("codigo"));
+        var det = temas.comportamento(codigo, k.q());
+        boolean maior = alvo == lista.get(0);
+        r.frase(abre(k) + (maior ? "o comportamento com mais ordens em aberto é" : "o comportamento") + " \"" + alvo.get("nome") + "\": "
+                + inteiro(alvo.get("abertas")) + " em aberto, de " + inteiro(alvo.get("ordens")) + " ordens na base (" + pct(alvo.get("coletadas"))
+                + " coletadas).");
+        if (maior && lista.size() > 1) {
+            var seg = new ArrayList<String>();
+            for (int i = 1; i < Math.min(3, lista.size()); i++)
+                seg.add("\"" + lista.get(i).get("nome") + "\" (" + inteiro(lista.get(i).get("abertas")) + " em aberto)");
+            r.frase("Em seguida: " + lista(seg) + ".");
+        }
+        r.paragrafo().frase("O que foi feito depois, neste comportamento:");
+        var linhas = new ArrayList<List<String>>();
+        for (var x : (List<Map<String, Object>>) det.get("passos")) {
+            boolean semMedida = "SEM_NOVA".equals(x.get("passo"));
+            linhas.add(List.of(String.valueOf(x.get("nome")), inteiro(x.get("ordens")), semMedida ? "sem medida" : pct(x.get("coletadas")),
+                    x.get("visitasPorColeta") == null ? "sem dado" : dec(d(x, "visitasPorColeta")),
+                    x.get("contatosPorColeta") == null ? "sem dado" : dec(d(x, "contatosPorColeta"))));
+            r.paragrafo().frase(x.get("nome") + ": " + inteiro(x.get("ordens")) + " ordens" + (semMedida ? "."
+                    : ", " + pct(x.get("coletadas")) + " coletadas, " + (x.get("visitasPorColeta") == null ? "sem coleta para medir visitas"
+                    : dec(d(x, "visitasPorColeta")) + " visitas e " + dec(d(x, "contatosPorColeta")) + " contatos por coleta") + "."));
+        }
+        if (det.get("conclusao") != null) r.paragrafo().frase((String) det.get("conclusao"));
+        var pot = (List<Map<String, Object>>) det.get("potencial");
+        if (!pot.isEmpty()) {
+            var partes = new ArrayList<String>();
+            for (var x : pot) {
+                int t = (int) n(x, "tentativa");
+                partes.add((t < VISITA.size() ? VISITA.get(t) : t + "ª visita") + ", " + inteiro(x.get("chegaram")) + " chegaram e "
+                        + inteiro(x.get("coletadas")) + " coletaram (" + pct(x.get("coletaram")) + ")");
+            }
+            r.paragrafo().frase("Potencial, entre as ordens deste comportamento que chegaram a cada visita: " + String.join("; ", partes) + ".");
+        }
+        r.paragrafo().frase((String) det.get("aviso"));
+        r.campos.addAll((List<String>) det.get("campos"));
+        r.tabela = tabela(List.of("Passo seguinte", "Ordens", "% coletadas", "Visitas por coleta", "Contatos por coleta"), linhas,
+                new String[]{"quadro", "comportamento", "linha", codigo}, k, "/f2");
+        r.tabela.put("ordens", alvo.get("ordens"));
+        r.links.add(link("Ver as ordens", "/ordens", k, "quadro", "comportamento", "linha", codigo, "aberto", "1"));
+        return r;
+    }
+
+    /** Acoes registradas (docs/17, item 1.3): piloto e controle, coletadas em cada grupo por carga, e a diferenca. */
+    @SuppressWarnings("unchecked")
+    private Resposta acoesRegistradas(Consulta k) {
+        var r = new Resposta("ACOES");
+        r.fontes.add("acao_lote, acao_lote_ordem, carga_ordem (Ações registradas)");
+        r.campos.addAll(List.of("ORDEM DESCONEXÃO", "COLETADO, em cada carga"));
+        r.links.add(link("Ver ações registradas", "/acoes", k.semFiltros()));
+        var lista = new ArrayList<>((List<Map<String, Object>>) acoes.painel().get("acoes"));
+        if (lista.isEmpty()) {
+            r.frase("Nenhuma ação enviada até agora. Uma ação sai de uma situação, em \"Enviar à ...\", e passa a ser medida na carga seguinte.");
+            return r;
+        }
+        Collections.reverse(lista);
+        long piloto = lista.stream().mapToLong(x -> n(x, "recebem")).sum(), controle = lista.stream().mapToLong(x -> n(x, "controle")).sum();
+        r.frase(lista.size() + " " + plural(lista.size(), "ação enviada", "ações enviadas") + ", " + inteiro(piloto) + " ordens no piloto e "
+                + inteiro(controle) + " no controle. A medida é entre as ordens em aberto no envio: quantas foram coletadas em cada carga seguinte.");
+        var linhas = new ArrayList<List<String>>();
+        for (var a : lista) {
+            var det = acoes.detalhe(n(a, "id"));
+            String nome = String.valueOf(a.get("situacao"));
+            r.paragrafo().frase("\"" + nome + "\", enviada com dados até " + dia(a.get("dataCorte"))
+                    + (a.get("protocolo") == null ? "" : " (" + a.get("protocolo") + ")") + ": " + inteiro(a.get("recebem")) + " ordens no piloto, "
+                    + inteiro(a.get("controle")) + " no controle.");
+            var curva = (List<Map<String, Object>>) det.get("curva");
+            if (curva.isEmpty()) { r.frase("Ainda sem carga completa depois do envio: a medição começa na próxima."); continue; }
+            var partes = new ArrayList<String>();
+            for (var ponto : curva) {
+                var p = (Map<String, Object>) ponto.get("piloto");
+                var c = (Map<String, Object>) ponto.get("controle");
+                Double dif = p != null && c != null && p.get("pct") != null && c.get("pct") != null
+                        ? Math.round((d(p, "pct") - d(c, "pct")) * 10) / 10.0 : null;
+                linhas.add(List.of(nome, dia(ponto.get("dadosAte")), grupo(p), grupo(c), dif == null ? "sem dado" : pp(dif)));
+                partes.add(dia(ponto.get("dadosAte")) + ", piloto " + grupo(p) + " e controle " + grupo(c) + (dif == null ? "" : " (" + pp(dif) + ")"));
+            }
+            r.frase("Coletadas por carga: " + String.join("; ", partes) + ".");
+            if (det.get("diferenca") != null) r.frase("Na última carga, a diferença entre piloto e controle é de " + pp(d(det, "diferenca")) + ".");
+        }
+        r.paragrafo().frase("A diferença é observada entre os dois grupos, sorteados no envio; cargas incompletas não entram na medição.");
+        r.tabela = tabela(List.of("Ação", "Carga", "Piloto, coletadas", "Controle, coletadas", "Diferença"), linhas, null, k.semFiltros(), "/acoes");
+        r.tabela.remove("abrir");
+        r.tabela.remove("exportar");
+        return r;
+    }
+
+    private static String grupo(Map<String, Object> g) {
+        if (g == null) return "sem grupo";
+        return inteiro(g.get("coletadas")) + " de " + inteiro(g.get("abertas")) + " (" + pct(g.get("pct")) + ")";
+    }
+
     /** Tabela da resposta, com os tres botoes: mostrar na tela, abrir as ordens (em aberto) e exportar. */
-    private Map<String, Object> tabela(List<String> colunas, List<List<String>> linhas, String[] recorteUnico, Consulta k, String tela) {
+    private Map<String, Object> tabela(List<String> colunas, List<List<String>> linhas, String[] extras, Consulta k, String tela) {
         Map<String, Object> t = new LinkedHashMap<>();
         t.put("colunas", colunas);
         t.put("linhas", linhas);
         t.put("mostrar", link("Mostrar na tela", tela, k).get("para"));
-        var abrir = recorteUnico == null ? link("Abrir as ordens", "/ordens", k, "aberto", "1")
-                : link("Abrir as ordens", "/ordens", k, "quadro", recorteUnico[0], "linha", recorteUnico[1], "aberto", "1");
+        var ex = new ArrayList<String>(extras == null ? List.of() : Arrays.asList(extras));
+        ex.add("aberto");
+        ex.add("1");
+        var abrir = link("Abrir as ordens", "/ordens", k, ex.toArray(String[]::new));
         t.put("abrir", abrir.get("para"));
         String para = abrir.get("para");
         t.put("exportar", para.contains("?") ? para.substring(para.indexOf('?') + 1) : "");

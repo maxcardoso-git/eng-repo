@@ -29,6 +29,8 @@ export function FiltrosTopo() {
   const opcoes = useOpcoesTopo()
   const { filtros, setFiltro, removerFiltro, definirPeriodo } = useFiltros()
   const dadosAte = estado?.dataCorte ?? null
+  const atual = estado?.historico?.[0]
+  const incompleta = atual && !atual.completa ? atual : null
   const de = filtros.de?.[0], ate = filtros.ate?.[0]
   const atalho = atalhoDoPeriodo(de, ate, dadosAte)
   const ultimoMes = dadosAte?.slice(0, 7) ?? opcoes?.meses.ate ?? null
@@ -120,6 +122,8 @@ export function FiltrosTopo() {
 
       <div className="ftopo-dir">
         {dadosAte && <span>Dados até {fmtDia(dadosAte)}</span>}
+        {incompleta && <span className="ftopo-ficticia" title={`Carga incompleta: ${incompleta.faltam.length === 1 ? 'falta' : 'faltam'} ${incompleta.faltam.join(', ')}. Fica fora da medição das ações e do resumo da carga.`}>
+          Carga incompleta, {incompleta.faltam.length === 1 ? 'falta' : 'faltam'} {incompleta.faltam.join(', ').toLowerCase()}</span>}
         {ficticia && <span className="ftopo-ficticia" title="Dados gerados para demonstração, no layout das bases da Vivo.">Base fictícia</span>}
       </div>
     </div>

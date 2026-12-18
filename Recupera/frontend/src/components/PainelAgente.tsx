@@ -64,8 +64,8 @@ export function PainelAgente({ frente, tela, query, filtros, aoFechar }:
             </table>
             <div className="acoes-linha">
               <Link className="btn btn-o btn-p" to={r.tabela.mostrar} onClick={aoFechar}>Mostrar na tela</Link>
-              <Link className="btn btn-o btn-p" to={r.tabela.abrir} onClick={aoFechar}>Abrir as ordens</Link>
-              <a className="btn btn-o btn-p" href={api.csvOrdens(r.tabela.exportar)} download>Exportar</a>
+              {r.tabela.abrir && <Link className="btn btn-o btn-p" to={r.tabela.abrir} onClick={aoFechar}>Abrir as ordens</Link>}
+              {r.tabela.exportar != null && <a className="btn btn-o btn-p" href={api.csvOrdens(r.tabela.exportar)} download>Exportar</a>}
             </div>
           </>}
           {r.links.length > 0 && <p>{r.links.map(l => <Link key={l.para} className="lnk" to={l.para} onClick={aoFechar}>{l.rotulo}</Link>)}</p>}

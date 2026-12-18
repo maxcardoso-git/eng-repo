@@ -71,3 +71,8 @@ export function nomeProprio(s: string | null | undefined) {
   }
   return partes.join(' ')
 }
+
+/** "a, b e c". */
+export function juntar(l: string[]) {
+  return l.length <= 1 ? l.join('') : `${l.slice(0, -1).join(', ')} e ${l[l.length - 1]}`
+}

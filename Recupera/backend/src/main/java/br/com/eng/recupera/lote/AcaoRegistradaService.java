@@ -33,7 +33,7 @@ public class AcaoRegistradaService {
                t.executado, t.complemento, t.baixa_por, t.baixa_em,
                (select count(*) from acao_lote_ordem ao where ao.acao_lote_id = l.id and coalesce(ao.grupo, 'ACAO') = 'ACAO') recebem,
                (select count(*) from acao_lote_ordem ao where ao.acao_lote_id = l.id and ao.grupo = 'CONTROLE') controle,
-               (select count(*) from carga_base b where b.dados_ate > l.data_corte) cargas_depois
+               (select count(*) from carga_base b where b.dados_ate > l.data_corte and b.arquivos @> '{ORDEM,EVENTOS,AURA,CERCA}'::text[]) cargas_depois
         from acao_lote l join ponto p on p.numero = l.ponto_numero
           left join destino_tarefa t on t.acao_lote_id = l.id left join destino_situacao ds on ds.codigo = t.situacao
         where %s order by l.criada_em desc, l.id desc""";
@@ -87,7 +87,8 @@ public class AcaoRegistradaService {
         faixa.put("piloto", acoes.stream().mapToLong(a -> ((Number) a.get("recebem")).longValue()).sum());
         faixa.put("controle", acoes.stream().mapToLong(a -> ((Number) a.get("controle")).longValue()).sum());
         faixa.put("cargasDesde", jdbc.queryForObject("""
-            select count(*) from carga_base b where b.dados_ate > (select min(data_corte) from acao_lote where ponto_numero is not null)""",
+            select count(*) from carga_base b where b.dados_ate > (select min(data_corte) from acao_lote where ponto_numero is not null)
+              and b.arquivos @> '{ORDEM,EVENTOS,AURA,CERCA}'::text[]""",
                 new MapSqlParameterSource(), Long.class));
         var partida = new HashSet<>(jdbc.queryForList("select distinct data_corte::text from acao_lote where ponto_numero is not null",
                 new MapSqlParameterSource(), String.class));
@@ -118,7 +119,7 @@ public class AcaoRegistradaService {
                    count(*) filter (where not coalesce(ao.coletado_no_lote, false)) abertas,
                    count(*) filter (where not coalesce(ao.coletado_no_lote, false) and co.coletado) coletadas,
                    count(*) filter (where co.ordem is null) nao_encontradas
-            from acao_lote l join carga_base b on b.dados_ate > l.data_corte
+            from acao_lote l join carga_base b on b.dados_ate > l.data_corte and b.arquivos @> '{ORDEM,EVENTOS,AURA,CERCA}'::text[]
               join acao_lote_ordem ao on ao.acao_lote_id = l.id
               left join carga_ordem co on co.carga_base_id = b.id and co.ordem = ao.ordem
             where l.id = :id group by 1, 2 order by 1""", new MapSqlParameterSource("id", id));
@@ -180,12 +181,12 @@ public class AcaoRegistradaService {
     /** CSV da acao: uma linha por ordem, com o grupo e a situacao em cada carga posterior. */
     public List<Map<String, Object>> csv(long id) {
         var a = bruta(id);
-        var datas = jdbc.queryForList("select id, dados_ate from carga_base where dados_ate > :d order by dados_ate",
+        var datas = jdbc.queryForList("select id, dados_ate from carga_base b where dados_ate > :d and b.arquivos @> '{ORDEM,EVENTOS,AURA,CERCA}'::text[] order by dados_ate",
                 new MapSqlParameterSource("d", a.get("data_corte")));
         var col = new HashMap<String, Map<Long, Boolean>>();
         jdbc.query("""
             select ao.ordem, co.carga_base_id, co.coletado from acao_lote_ordem ao
-            join carga_ordem co on co.ordem = ao.ordem join carga_base b on b.id = co.carga_base_id and b.dados_ate > :d
+            join carga_ordem co on co.ordem = ao.ordem join carga_base b on b.id = co.carga_base_id and b.dados_ate > :d and b.arquivos @> '{ORDEM,EVENTOS,AURA,CERCA}'::text[]
             where ao.acao_lote_id = :id""", new MapSqlParameterSource("id", id).addValue("d", a.get("data_corte")),
                 rs -> { col.computeIfAbsent(rs.getString(1), k -> new HashMap<>()).put(rs.getLong(2), rs.getBoolean(3)); });
         var out = new ArrayList<Map<String, Object>>();
