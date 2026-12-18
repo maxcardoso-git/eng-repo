@@ -176,7 +176,6 @@ function ScorecardF2() {
     nav(`/ponto/9/lista?${p.toString()}`)
   }
   const linhas = [...d.linhas].sort((a, b) => a.cluster.localeCompare(b.cluster) || a.parceiro.localeCompare(b.parceiro))
-  const q = semChaves(query) ? `?${semChaves(query)}` : ''
 
   return (
     <>
